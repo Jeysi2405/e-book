@@ -4,33 +4,48 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Open book left page -->
+    <!-- Subtle cast shadow beneath bound folio -->
     <path
-        android:fillColor="#FBF6EE"
-        android:pathData="M26,34 C34,32 45,33 53,38 L53,75 C45,70 34,69 26,71 Z" />
-    <!-- Open book right page -->
+        android:fillColor="#24000000"
+        android:pathData="M34,32 L73,32 Q77,32 77,36 L77,75.5 Q77,79 73.5,79 L34.5,79 Q32,79 32,76.5 L32,34 Q32,32 34,32 Z" />
+
+    <!-- Layered rear page stack (outer edge) -->
     <path
-        android:fillColor="#F3E9D8"
-        android:pathData="M82,34 C74,32 63,33 55,38 L55,75 C63,70 74,69 82,71 Z" />
-    <!-- Book spine -->
+        android:fillColor="#DDD3C2"
+        android:pathData="M34.5,31.2 L72.5,31.2 Q76.2,31.2 76.2,34.9 L76.2,74.2 Q76.2,77.8 72.5,77.8 L34.5,77.8 Q32,77.8 32,75.3 L32,33.7 Q32,31.2 34.5,31.2 Z" />
+
+    <!-- Layered middle page edge -->
     <path
-        android:fillColor="#C66B3D"
-        android:pathData="M52,37 L56,37 L56,77 L52,77 Z" />
-    <!-- Text lines left page -->
+        android:fillColor="#ECE4D5"
+        android:pathData="M34.5,30.6 L71.8,30.6 Q75,30.6 75,33.8 L75,73.2 Q75,76.4 71.8,76.4 L34.5,76.4 Q32.5,76.4 32.5,74.4 L32.5,32.6 Q32.5,30.6 34.5,30.6 Z" />
+
+    <!-- Recessed top-right inner page behind curled dog-ear -->
     <path
-        android:strokeColor="#3A455C"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:pathData="M32,44 L47,45 M32,51 L47,52 M32,58 L44,59" />
-    <!-- Proofread check mark & nib accent on right page -->
+        android:fillColor="#E9E0D0"
+        android:pathData="M60.5,30 L70.8,30 Q73.5,30 73.5,32.7 L73.5,43.5 L60.5,43.5 Z" />
+
+    <!-- Main crisp warm ivory front folio page -->
     <path
-        android:strokeColor="#C66B3D"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M61,55 L66,61 L76,47" />
-    <!-- Gold bookmark ribbon -->
+        android:fillColor="#FAF6F0"
+        android:pathData="M34.8,30 L60.6,30 Q62.2,30 63.1,31.1 L73.2,41.2 Q73.5,41.6 73.5,42.3 L73.5,72.2 Q73.5,75 70.7,75 L34.8,75 L34.8,30 Z" />
+
+    <!-- Soft shadow beneath curved corner page fold -->
     <path
-        android:fillColor="#D99B43"
-        android:pathData="M68,33 L74,33 L74,43 L71,40 L68,43 Z" />
+        android:fillColor="#D8CEBC"
+        android:pathData="M61.8,30.6 L61.2,40.8 Q61.1,43.8 64.2,43.8 L73.2,43.1 Q73.5,42.2 72.9,41.3 L63.1,31.1 Q62.5,30.6 61.8,30.6 Z" />
+
+    <!-- Crisp ivory curled top-right corner flap -->
+    <path
+        android:fillColor="#FAF6F0"
+        android:pathData="M62.1,30.4 L62.1,39.5 Q62.1,42.1 64.7,42.1 L73.1,42.1 L62.1,30.4 Z" />
+
+    <!-- Subtle page bottom edge bevel -->
+    <path
+        android:fillColor="#F1E9DC"
+        android:pathData="M34.8,75 L71.4,75 Q73.2,75 74.1,76.1 Q73.1,77.1 71.2,77.1 L34.8,77.1 Z" />
+
+    <!-- Slim deep ink navy bound left spine with bottom-left wrap -->
+    <path
+        android:fillColor="#1D273B"
+        android:pathData="M33.8,30 L35.2,30 L35.2,75.1 L33.7,75.1 Q33.1,75.1 33.1,76 Q33.1,76.9 34.2,76.9 L37.2,76.9 L37.2,77.8 L34,77.8 Q32,77.8 32,75.6 L32,31.8 Q32,30 33.8,30 Z" />
 </vector>

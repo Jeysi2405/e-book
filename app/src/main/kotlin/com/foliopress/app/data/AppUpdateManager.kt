@@ -135,6 +135,13 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.2.6",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Updated app icon to the Terracotta Folio redesign with adaptive, monochrome, and legacy density assets"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.2.4",
                 date = "2027-01-02",
                 highlights = listOf(
