@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.8.6",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned the Books screen with an editorial active manuscript showcase card, live readiness progress bar, three-column metrics strip, and quick Edit and Export actions",
+                    "Upgraded typographic book covers with tactile binding spine grooves, fore-edge paper detailing, subtle shadows, and four archival monochrome cover tones",
+                    "Added a two-column gallery Shelf Grid view alongside List view with an animated switcher and inline library search",
+                    "Redesigned the empty library screen with a fanned archival book cover trio and supported format badges",
+                    "Added manuscript count subtitle in the Books top bar and a quick import footer card"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.8.0",
                 date = "2027-01-02",
                 highlights = listOf(

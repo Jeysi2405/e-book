@@ -250,10 +250,15 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val subtitle = if (state.activeTab != MainTab.STUDIO) {
-                                state.activeProject?.metadata?.title
+                            val subtitle = if (state.activeTab == MainTab.STUDIO) {
+                                if (state.projects.isNotEmpty()) {
+                                    val count = state.projects.size
+                                    "$count ${if (count == 1) "manuscript" else "manuscripts"}"
+                                } else {
+                                    null
+                                }
                             } else {
-                                null
+                                state.activeProject?.metadata?.title
                             }
                             if (!subtitle.isNullOrBlank() && collapsedFraction < 0.7f) {
                                 Text(
@@ -397,6 +402,8 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                         },
                         onDeleteProject = viewModel::deleteProject,
                         onAutoFixAndFormat = viewModel::autoProofreadAndFormat,
+                        onOpenProofread = { viewModel.selectTab(MainTab.PROOFREAD) },
+                        onOpenEditor = { viewModel.selectTab(MainTab.EDITOR) },
                         onGoToExport = { viewModel.selectTab(MainTab.PREVIEW) }
                     )
 

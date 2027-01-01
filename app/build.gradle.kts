@@ -26,8 +26,8 @@ android {
     applicationId = "com.foliopress.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 9
-    versionName = "1.8.0"
+    versionCode = 10
+    versionName = "1.8.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

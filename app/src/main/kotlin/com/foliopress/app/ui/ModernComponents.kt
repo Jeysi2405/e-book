@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
 import com.foliopress.app.ui.theme.LocalIsDarkTheme
+import kotlin.math.abs
 
 val ModernPillShape = CircleShape
 val ModernCardShape = RoundedCornerShape(16.dp)
@@ -229,6 +232,144 @@ fun ModernPillChip(
     }
 }
 
+enum class BookCoverTone {
+    OBSIDIAN,
+    SLATE,
+    STONE,
+    ALABASTER
+}
+
+enum class BookCoverSize {
+    HERO,
+    SHELF,
+    COMPACT
+}
+
+fun bookCoverToneFor(key: String): BookCoverTone {
+    val tones = BookCoverTone.entries
+    val hash = abs(key.hashCode())
+    return tones[hash % tones.size]
+}
+
+private data class BookCoverPalette(
+    val background: Color,
+    val border: Color,
+    val title: Color,
+    val muted: Color,
+    val rule: Color,
+    val spineDark: Color,
+    val spineLight: Color,
+    val pageEdge: Color,
+    val sheenTop: Color
+)
+
+private fun resolveBookCoverPalette(tone: BookCoverTone, isDark: Boolean): BookCoverPalette =
+    when (tone) {
+        BookCoverTone.OBSIDIAN -> if (isDark) {
+            BookCoverPalette(
+                background = Color(0xFF1F2026),
+                border = Color(0xFF393A45),
+                title = Color(0xFFF5F5F7),
+                muted = Color(0xFFA6A6B2),
+                rule = Color.White.copy(alpha = 0.20f),
+                spineDark = Color.Black.copy(alpha = 0.45f),
+                spineLight = Color.White.copy(alpha = 0.14f),
+                pageEdge = Color(0xFF3D3E48),
+                sheenTop = Color.White.copy(alpha = 0.05f)
+            )
+        } else {
+            BookCoverPalette(
+                background = Color(0xFF15161A),
+                border = Color(0xFF2B2C34),
+                title = Color(0xFFF6F6F8),
+                muted = Color(0xFFA3A3AE),
+                rule = Color.White.copy(alpha = 0.20f),
+                spineDark = Color.Black.copy(alpha = 0.40f),
+                spineLight = Color.White.copy(alpha = 0.13f),
+                pageEdge = Color(0xFFE7E5DF),
+                sheenTop = Color.White.copy(alpha = 0.06f)
+            )
+        }
+
+        BookCoverTone.SLATE -> if (isDark) {
+            BookCoverPalette(
+                background = Color(0xFF292D36),
+                border = Color(0xFF424755),
+                title = Color(0xFFF5F6FA),
+                muted = Color(0xFFB3B8C6),
+                rule = Color.White.copy(alpha = 0.22f),
+                spineDark = Color.Black.copy(alpha = 0.42f),
+                spineLight = Color.White.copy(alpha = 0.15f),
+                pageEdge = Color(0xFF474C5A),
+                sheenTop = Color.White.copy(alpha = 0.06f)
+            )
+        } else {
+            BookCoverPalette(
+                background = Color(0xFF2B2E36),
+                border = Color(0xFF40444F),
+                title = Color(0xFFF7F7FA),
+                muted = Color(0xFFB6BAC6),
+                rule = Color.White.copy(alpha = 0.22f),
+                spineDark = Color.Black.copy(alpha = 0.34f),
+                spineLight = Color.White.copy(alpha = 0.15f),
+                pageEdge = Color(0xFFEAE8E2),
+                sheenTop = Color.White.copy(alpha = 0.07f)
+            )
+        }
+
+        BookCoverTone.STONE -> if (isDark) {
+            BookCoverPalette(
+                background = Color(0xFF2D2B27),
+                border = Color(0xFF47433D),
+                title = Color(0xFFF4F1EB),
+                muted = Color(0xFFB5AFA5),
+                rule = Color(0xFFF4F1EB).copy(alpha = 0.22f),
+                spineDark = Color.Black.copy(alpha = 0.42f),
+                spineLight = Color.White.copy(alpha = 0.12f),
+                pageEdge = Color(0xFF4B4740),
+                sheenTop = Color.White.copy(alpha = 0.05f)
+            )
+        } else {
+            BookCoverPalette(
+                background = Color(0xFFECE9E2),
+                border = Color(0xFFD3CEC4),
+                title = Color(0xFF18181B),
+                muted = Color(0xFF636059),
+                rule = Color(0xFF18181B).copy(alpha = 0.18f),
+                spineDark = Color.Black.copy(alpha = 0.10f),
+                spineLight = Color.White.copy(alpha = 0.60f),
+                pageEdge = Color(0xFFFAF8F4),
+                sheenTop = Color.White.copy(alpha = 0.28f)
+            )
+        }
+
+        BookCoverTone.ALABASTER -> if (isDark) {
+            BookCoverPalette(
+                background = Color(0xFF191B21),
+                border = Color(0xFF343844),
+                title = Color(0xFFF1F2F6),
+                muted = Color(0xFF9EA2B0),
+                rule = Color(0xFFF1F2F6).copy(alpha = 0.20f),
+                spineDark = Color.Black.copy(alpha = 0.45f),
+                spineLight = Color.White.copy(alpha = 0.14f),
+                pageEdge = Color(0xFF373B47),
+                sheenTop = Color.White.copy(alpha = 0.05f)
+            )
+        } else {
+            BookCoverPalette(
+                background = Color(0xFFF8F8FA),
+                border = Color(0xFFD5D5DE),
+                title = Color(0xFF141418),
+                muted = Color(0xFF656570),
+                rule = Color(0xFF141418).copy(alpha = 0.18f),
+                spineDark = Color.Black.copy(alpha = 0.08f),
+                spineLight = Color.White.copy(alpha = 0.75f),
+                pageEdge = Color(0xFFFFFFFF),
+                sheenTop = Color.White.copy(alpha = 0.35f)
+            )
+        }
+    }
+
 @Composable
 fun TypographicBookCover(
     title: String,
@@ -236,14 +377,13 @@ fun TypographicBookCover(
     bookFont: BookFontFamily,
     pageRatio: Float,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    sizeVariant: BookCoverSize = if (compact) BookCoverSize.COMPACT else BookCoverSize.HERO,
+    tone: BookCoverTone = BookCoverTone.OBSIDIAN,
+    editionLabel: String? = null
 ) {
     val isDark = LocalIsDarkTheme.current
-    val coverBg = if (isDark) Color(0xFF222228) else Color(0xFF17171B)
-    val coverBorder = if (isDark) Color(0xFF3A3A44) else Color(0xFF2B2B32)
-    val coverText = Color(0xFFF5F5F7)
-    val coverMuted = Color(0xFFA2A2AD)
-    val spineRule = Color.White.copy(alpha = 0.14f)
+    val palette = resolveBookCoverPalette(tone = tone, isDark = isDark)
 
     val titleFont = when (bookFont) {
         BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
@@ -252,85 +392,233 @@ fun TypographicBookCover(
     }
 
     val safeRatio = pageRatio.coerceIn(0.60f, 0.78f)
-    val corner = if (compact) 6.dp else 9.dp
+    val endCorner = when (sizeVariant) {
+        BookCoverSize.HERO -> 10.dp
+        BookCoverSize.SHELF -> 9.dp
+        BookCoverSize.COMPACT -> 6.dp
+    }
+    val startCorner = if (sizeVariant == BookCoverSize.COMPACT) 2.5.dp else 3.5.dp
+    val coverShape = RoundedCornerShape(
+        topStart = startCorner,
+        bottomStart = startCorner,
+        topEnd = endCorner,
+        bottomEnd = endCorner
+    )
+    val elevation = when (sizeVariant) {
+        BookCoverSize.HERO -> if (isDark) 8.dp else 10.dp
+        BookCoverSize.SHELF -> if (isDark) 5.dp else 6.dp
+        BookCoverSize.COMPACT -> if (isDark) 2.dp else 2.5.dp
+    }
+    val shadowAlpha = if (isDark) 0.45f else 0.16f
 
     Box(
         modifier = modifier
             .aspectRatio(safeRatio)
-            .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = corner, bottomEnd = corner))
-            .background(coverBg)
+            .shadow(
+                elevation = elevation,
+                shape = coverShape,
+                ambientColor = Color.Black.copy(alpha = shadowAlpha),
+                spotColor = Color.Black.copy(alpha = shadowAlpha)
+            )
+            .clip(coverShape)
+            .background(palette.background)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.sheenTop, Color.Transparent)
+                )
+            )
             .border(
                 width = 0.75.dp,
-                color = coverBorder,
-                shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = corner, bottomEnd = corner)
+                color = palette.border,
+                shape = coverShape
             )
     ) {
-        // Subtle vertical book spine crease
+        // Tactile binding spine groove + highlight
+        val spineOffset = when (sizeVariant) {
+            BookCoverSize.HERO -> 8.dp
+            BookCoverSize.SHELF -> 6.5.dp
+            BookCoverSize.COMPACT -> 4.dp
+        }
         Box(
             modifier = Modifier
-                .padding(start = if (compact) 4.dp else 6.dp)
+                .width(spineOffset)
+                .fillMaxHeight()
+                .background(palette.spineDark.copy(alpha = palette.spineDark.alpha * 0.45f))
+        )
+        Box(
+            modifier = Modifier
+                .padding(start = spineOffset)
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(spineRule)
+                .background(palette.spineDark)
+        )
+        Box(
+            modifier = Modifier
+                .padding(start = spineOffset + 1.dp)
+                .width(0.75.dp)
+                .fillMaxHeight()
+                .background(palette.spineLight)
         )
 
-        if (compact) {
-            Column(
+        // Subtle recessed paper block along the right fore-edge
+        if (sizeVariant != BookCoverSize.COMPACT) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 8.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
+                    .align(Alignment.CenterEnd)
+                    .padding(vertical = 3.dp)
+                    .width(2.5.dp)
+                    .fillMaxHeight()
+                    .background(palette.pageEdge.copy(alpha = 0.42f))
+            )
+        }
+
+        when (sizeVariant) {
+            BookCoverSize.COMPACT -> {
+                Column(
                     modifier = Modifier
-                        .width(12.dp)
-                        .height(1.dp)
-                        .background(coverMuted.copy(alpha = 0.55f))
-                )
-                Text(
-                    text = title,
-                    fontFamily = titleFont,
-                    fontSize = 7.sp,
-                    lineHeight = 8.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = coverText,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
+                        .fillMaxSize()
+                        .padding(start = 8.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(12.dp)
+                            .height(1.dp)
+                            .background(palette.rule)
+                    )
+                    Text(
+                        text = title,
+                        fontFamily = titleFont,
+                        fontSize = 7.sp,
+                        lineHeight = 8.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.title,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(8.dp)
+                            .height(1.dp)
+                            .background(palette.rule.copy(alpha = 0.6f))
+                    )
+                }
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 13.dp, end = 10.dp, top = 12.dp, bottom = 11.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
+
+            BookCoverSize.SHELF -> {
+                Column(
                     modifier = Modifier
-                        .width(18.dp)
-                        .height(1.2.dp)
-                        .background(coverMuted.copy(alpha = 0.65f))
-                )
-                Text(
-                    text = title,
-                    fontFamily = titleFont,
-                    fontSize = 11.sp,
-                    lineHeight = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = coverText,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = author,
-                    fontFamily = GoogleSansFontFamily,
-                    fontSize = 7.5.sp,
-                    lineHeight = 9.5.sp,
-                    color = coverMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                        .fillMaxSize()
+                        .padding(start = 13.dp, end = 10.dp, top = 11.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (!editionLabel.isNullOrBlank()) {
+                            Text(
+                                text = editionLabel.uppercase(),
+                                fontFamily = GoogleSansFontFamily,
+                                fontSize = 6.sp,
+                                lineHeight = 7.5.sp,
+                                letterSpacing = 0.9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(1.dp)
+                                .background(palette.rule)
+                        )
+                    }
+                    Text(
+                        text = title,
+                        fontFamily = titleFont,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.title,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.32f)
+                                .height(0.75.dp)
+                                .background(palette.rule)
+                        )
+                        Text(
+                            text = author,
+                            fontFamily = GoogleSansFontFamily,
+                            fontSize = 7.sp,
+                            lineHeight = 9.sp,
+                            color = palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            BookCoverSize.HERO -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 15.dp, end = 12.dp, top = 13.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (!editionLabel.isNullOrBlank()) {
+                            Text(
+                                text = editionLabel.uppercase(),
+                                fontFamily = GoogleSansFontFamily,
+                                fontSize = 6.5.sp,
+                                lineHeight = 8.sp,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(1.2.dp)
+                                .background(palette.rule)
+                        )
+                    }
+                    Text(
+                        text = title,
+                        fontFamily = titleFont,
+                        fontSize = 12.sp,
+                        lineHeight = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.title,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.36f)
+                                .height(0.75.dp)
+                                .background(palette.rule)
+                        )
+                        Text(
+                            text = author,
+                            fontFamily = GoogleSansFontFamily,
+                            fontSize = 7.5.sp,
+                            lineHeight = 9.5.sp,
+                            color = palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }
