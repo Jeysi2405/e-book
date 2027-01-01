@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
@@ -42,7 +43,10 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FormatAlignCenter
@@ -56,7 +60,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -371,92 +374,12 @@ private fun ManuscriptTextEditor(
 
     // Chapter Manager Bottom Sheet
     if (showChapterSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showChapterSheet = false },
-            shape = ModernSheetShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { ModernDragHandle() }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Chapters (${project.chapters.size})", style = MaterialTheme.typography.headlineSmall)
-
-                Surface(
-                    shape = ModernCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        project.chapters.forEachIndexed { idx, ch ->
-                            val isCurrent = idx == safeIndex
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .clickable {
-                                        onSelectChapter(idx)
-                                        showChapterSheet = false
-                                    }
-                                    .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.5.dp)
-                                        .fillMaxHeight()
-                                        .clip(ModernPillShape)
-                                        .background(
-                                            if (isCurrent) MaterialTheme.colorScheme.onSurface else Color.Transparent
-                                        )
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = ch.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${ch.blocks.size} blocks",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (idx > 0) {
-                                    IconButton(onClick = { onMoveChapter(idx, -1) }) {
-                                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move chapter up")
-                                    }
-                                }
-                                if (idx < project.chapters.lastIndex) {
-                                    IconButton(onClick = { onMoveChapter(idx, 1) }) {
-                                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move chapter down")
-                                    }
-                                }
-                                if (project.chapters.size > 1) {
-                                    IconButton(onClick = { pendingDeleteChapterIdx = idx }) {
-                                        Icon(
-                                            Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Delete chapter",
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            }
-                            if (idx < project.chapters.lastIndex) {
-                                ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
+        ModernModalSheet(
+            title = "Chapters",
+            subtitle = "${project.chapters.size} ${if (project.chapters.size == 1) "chapter" else "chapters"} · Tap to jump or reorder",
+            icon = Icons.Rounded.AutoStories,
+            onDismiss = { showChapterSheet = false },
+            footer = {
                 Button(
                     onClick = {
                         onAddChapter()
@@ -468,9 +391,141 @@ private fun ManuscriptTextEditor(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add chapter")
+                    Text("New chapter")
                 }
-                Spacer(modifier = Modifier.height(18.dp))
+            }
+        ) {
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    project.chapters.forEachIndexed { idx, ch ->
+                        val isCurrent = idx == safeIndex
+                        val chapterWords = remember(ch) {
+                            ch.blocks.sumOf { blk ->
+                                blk.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectChapter(idx)
+                                    showChapterSheet = false
+                                }
+                                .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isCurrent) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCurrent) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = ch.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (isCurrent) {
+                                        Surface(
+                                            shape = ModernPillShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainer
+                                        ) {
+                                            Text(
+                                                text = "Current",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "${ch.blocks.size} blocks · ${formatCompactWordCount(chapterWords)} words",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (idx > 0) {
+                                IconButton(
+                                    onClick = { onMoveChapter(idx, -1) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ArrowUpward,
+                                        contentDescription = "Move chapter up",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            if (idx < project.chapters.lastIndex) {
+                                IconButton(
+                                    onClick = { onMoveChapter(idx, 1) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ArrowDownward,
+                                        contentDescription = "Move chapter down",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            if (project.chapters.size > 1) {
+                                IconButton(
+                                    onClick = { pendingDeleteChapterIdx = idx },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete chapter",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (idx < project.chapters.lastIndex) {
+                            ModernHairline(modifier = Modifier.padding(start = 56.dp, end = 14.dp))
+                        }
+                    }
+                }
             }
         }
     }
@@ -532,21 +587,51 @@ private fun ManuscriptTextEditor(
         var textDraft by rememberSaveable(blk.id) { mutableStateOf(blk.text) }
         var typeDraftName by rememberSaveable(blk.id) { mutableStateOf(blk.type.name) }
         val typeDraft = BlockType.entries.firstOrNull { it.name == typeDraftName } ?: blk.type
+        val draftWordCount = remember(textDraft) {
+            textDraft.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        }
 
-        ModalBottomSheet(
-            onDismissRequest = { editingBlockId = null },
-            shape = ModernSheetShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { ModernDragHandle() }
+        ModernModalSheet(
+            title = "Edit block",
+            subtitle = "Block ${blockIdx + 1} of ${chapter.blocks.size} · ${typeDraft.label}",
+            icon = Icons.Rounded.EditNote,
+            onDismiss = { editingBlockId = null },
+            footer = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { editingBlockId = null },
+                        modifier = Modifier.weight(1f),
+                        shape = ModernPillShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            onUpdateBlock(safeIndex, blk.id, textDraft, typeDraft)
+                            editingBlockId = null
+                        },
+                        modifier = Modifier.weight(1.35f),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save block")
+                    }
+                }
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Edit block", style = MaterialTheme.typography.headlineSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ModernSheetSectionLabel(text = "Block style")
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -560,107 +645,156 @@ private fun ManuscriptTextEditor(
                         )
                     }
                 }
+            }
 
-                if (typeDraft != BlockType.SCENE_BREAK) {
+            if (typeDraft != BlockType.SCENE_BREAK) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(
                         value = textDraft,
                         onValueChange = { textDraft = it },
-                        label = { Text("Text") },
+                        label = { Text("Content") },
                         minLines = 5,
                         maxLines = 12,
                         shape = ModernInnerShape,
                         modifier = Modifier.fillMaxWidth()
                     )
-                } else {
-                    Surface(
-                        shape = ModernInnerShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Renders as centered \"${project.formatSettings.sceneBreakSymbol}\".",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "$draftWordCount ${if (draftWordCount == 1) "word" else "words"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${textDraft.length} characters",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = ModernCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
+                                .fillMaxWidth(0.68f)
+                                .height(3.dp)
+                                .clip(ModernPillShape)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                        Text(
+                            text = project.formatSettings.sceneBreakSymbol,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.54f)
+                                .height(3.dp)
+                                .clip(ModernPillShape)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                        Text(
+                            text = "Centered ornamental scene break in print & Kindle exports.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
+            }
 
+            // Quick structural actions bar
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { editingBlockId = null },
-                        modifier = Modifier.weight(1f),
-                        shape = ModernPillShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Text("Cancel")
-                    }
-                    Button(
-                        onClick = {
-                            onUpdateBlock(safeIndex, blk.id, textDraft, typeDraft)
-                            editingBlockId = null
-                        },
-                        modifier = Modifier.weight(1.3f),
-                        shape = ModernPillShape
-                    ) {
-                        Text("Save")
-                    }
-                }
-
-                ModernHairline()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    FilledTonalButton(
                         onClick = {
                             onAddBlock(safeIndex, blk.id, BlockType.PARAGRAPH)
                             editingBlockId = null
                         },
-                        shape = ModernPillShape
+                        shape = ModernPillShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Insert below")
+                        Text("Insert below", style = MaterialTheme.typography.labelLarge)
                     }
-                    Row {
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         IconButton(
                             onClick = {
                                 onMoveBlock(safeIndex, blk.id, -1)
                                 editingBlockId = null
                             },
-                            enabled = blockIdx > 0
+                            enabled = blockIdx > 0,
+                            modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move block up")
+                            Icon(
+                                Icons.Rounded.ArrowUpward,
+                                contentDescription = "Move block up",
+                                modifier = Modifier.size(19.dp)
+                            )
                         }
                         IconButton(
                             onClick = {
                                 onMoveBlock(safeIndex, blk.id, 1)
                                 editingBlockId = null
                             },
-                            enabled = blockIdx in 0 until chapter.blocks.lastIndex
+                            enabled = blockIdx in 0 until chapter.blocks.lastIndex,
+                            modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move block down")
+                            Icon(
+                                Icons.Rounded.ArrowDownward,
+                                contentDescription = "Move block down",
+                                modifier = Modifier.size(19.dp)
+                            )
                         }
-                        IconButton(onClick = { pendingDeleteBlockId = blk.id }) {
+                        IconButton(
+                            onClick = { pendingDeleteBlockId = blk.id },
+                            modifier = Modifier.size(36.dp)
+                        ) {
                             Icon(
                                 Icons.Rounded.DeleteOutline,
                                 contentDescription = "Delete block",
-                                tint = MaterialTheme.colorScheme.error
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }

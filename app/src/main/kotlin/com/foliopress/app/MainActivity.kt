@@ -60,6 +60,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -183,6 +184,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val booksTopBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -206,6 +208,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     LaunchedEffect(state.activeTab) {
         scrollBehavior.state.heightOffset = 0f
         scrollBehavior.state.contentOffset = 0f
+        booksTopBarScrollBehavior.state.contentOffset = 0f
     }
 
     LaunchedEffect(state.statusBanner, state.errorMessage) {
@@ -217,8 +220,13 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        val activeScrollConnection = if (state.activeTab == MainTab.STUDIO) {
+            booksTopBarScrollBehavior.nestedScrollConnection
+        } else {
+            scrollBehavior.nestedScrollConnection
+        }
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier.nestedScroll(activeScrollConnection),
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 if (!state.showSettingsSheet) {
@@ -226,97 +234,154 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 }
             },
         topBar = {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-            val titleSize = lerp(27.sp, 19.sp, collapsedFraction)
-            val titleLineHeight = lerp(33.sp, 24.sp, collapsedFraction)
-
-            Column {
-                MediumTopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                        actionIconContentColor = MaterialTheme.colorScheme.onBackground
-                    ),
-                    title = {
-                        Column {
-                            Text(
-                                text = if (state.activeTab == MainTab.STUDIO) "FolioPress" else state.activeTab.label,
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontSize = titleSize,
-                                    lineHeight = titleLineHeight
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val subtitle = if (state.activeTab == MainTab.STUDIO) {
-                                if (state.projects.isNotEmpty()) {
-                                    val count = state.projects.size
-                                    "$count ${if (count == 1) "manuscript" else "manuscripts"}"
-                                } else {
-                                    null
-                                }
-                            } else {
-                                state.activeProject?.metadata?.title
-                            }
-                            if (!subtitle.isNullOrBlank() && collapsedFraction < 0.7f) {
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.alpha((1f - collapsedFraction * 1.4f).coerceIn(0f, 1f))
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        if (state.activeTab == MainTab.STUDIO && state.projects.isNotEmpty()) {
-                            FilledTonalButton(
-                                onClick = { viewModel.setImportSheetVisible(true) },
-                                shape = ModernPillShape,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.padding(end = 4.dp)
+            if (state.activeTab == MainTab.STUDIO) {
+                Column {
+                    TopAppBar(
+                        scrollBehavior = booksTopBarScrollBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            scrolledContainerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                        ),
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                Text(
+                                    text = MainTab.STUDIO.label,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 28.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Import", style = MaterialTheme.typography.labelLarge)
+                                if (state.projects.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        shape = ModernPillShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = "${state.projects.size}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                             }
-                        } else if (state.activeProject != null && state.activeTab != MainTab.STUDIO) {
-                            IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
-                                Icon(Icons.Rounded.Info, contentDescription = "Book info")
+                        },
+                        actions = {
+                            if (state.projects.isNotEmpty()) {
+                                FilledTonalButton(
+                                    onClick = { viewModel.setImportSheetVisible(true) },
+                                    shape = ModernPillShape,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(end = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Import", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                                    if (state.availableUpdate != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 2.dp, y = (-2).dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onBackground)
+                                        )
+                                    }
+                                }
                             }
                         }
-                        IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Settings")
-                                if (state.availableUpdate != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 2.dp, y = (-2).dp)
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.onBackground)
+                    )
+                    ModernHairline(
+                        modifier = Modifier.alpha(booksTopBarScrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
+                    )
+                }
+            } else {
+                val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+                val titleSize = lerp(27.sp, 19.sp, collapsedFraction)
+                val titleLineHeight = lerp(33.sp, 24.sp, collapsedFraction)
+
+                Column {
+                    MediumTopAppBar(
+                        scrollBehavior = scrollBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            scrolledContainerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    text = state.activeTab.label,
+                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                        fontSize = titleSize,
+                                        lineHeight = titleLineHeight
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val subtitle = state.activeProject?.metadata?.title
+                                if (!subtitle.isNullOrBlank() && collapsedFraction < 0.7f) {
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.alpha((1f - collapsedFraction * 1.4f).coerceIn(0f, 1f))
                                     )
                                 }
                             }
+                        },
+                        actions = {
+                            if (state.activeProject != null) {
+                                IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
+                                    Icon(Icons.Rounded.Info, contentDescription = "Book info")
+                                }
+                            }
+                            IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                                    if (state.availableUpdate != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 2.dp, y = (-2).dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onBackground)
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                )
-                ModernHairline(
-                    modifier = Modifier.alpha(scrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
-                )
+                    )
+                    ModernHairline(
+                        modifier = Modifier.alpha(scrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
+                    )
+                }
             }
         },
         bottomBar = {
@@ -523,10 +588,14 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     }
 
     if (state.showMetadataSheet && state.activeProject != null) {
+        val activeProj = state.activeProject!!
         MetadataEditorSheet(
-            metadata = state.activeProject!!.metadata,
+            metadata = activeProj.metadata,
             onDismiss = { viewModel.setMetadataSheetVisible(false) },
-            onSave = viewModel::updateMetadata
+            onSave = viewModel::updateMetadata,
+            projectKey = activeProj.id,
+            bookFont = activeProj.formatSettings.fontFamily,
+            presetLabel = activeProj.formatSettings.preset.shortLabel
         )
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
@@ -48,11 +49,9 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -118,7 +117,6 @@ private enum class KindleTheme(
     NIGHT("Night", Color(0xFF121215), Color(0xFFEBEBF0), Color(0xFF94949E), Color(0xFF282830))
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PreviewExportScreen(
     state: FolioUiState,
@@ -598,51 +596,33 @@ fun PreviewExportScreen(
 
     // Export Formats Bottom Sheet
     if (state.showExportSheet) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissExportSheet,
-            shape = ModernSheetShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { ModernDragHandle() }
+        ModernModalSheet(
+            title = "Export manuscript",
+            subtitle = "${project.metadata.title} · ${project.formatSettings.preset.shortLabel}",
+            icon = Icons.Rounded.Download,
+            onDismiss = onDismissExportSheet
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Export formats", style = MaterialTheme.typography.headlineSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ModernSheetSectionLabel(text = "Choose output format")
 
-                Surface(
-                    shape = ModernCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        ExportFormatRow(
-                            format = ExportFormat.EPUB,
-                            icon = Icons.Rounded.Book,
-                            recommended = recommendedFormat == ExportFormat.EPUB,
-                            onExport = { onExport(ExportFormat.EPUB) }
-                        )
-                        ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
-                        ExportFormatRow(
-                            format = ExportFormat.PRINT_PDF,
-                            icon = Icons.Rounded.PictureAsPdf,
-                            recommended = recommendedFormat == ExportFormat.PRINT_PDF,
-                            onExport = { onExport(ExportFormat.PRINT_PDF) }
-                        )
-                        ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
-                        ExportFormatRow(
-                            format = ExportFormat.FORMATTED_DOCX,
-                            icon = Icons.Rounded.Description,
-                            recommended = recommendedFormat == ExportFormat.FORMATTED_DOCX,
-                            onExport = { onExport(ExportFormat.FORMATTED_DOCX) }
-                        )
-                    }
+                val orderedFormats = remember(recommendedFormat) {
+                    val all = listOf(
+                        ExportFormat.EPUB to Icons.Rounded.Book,
+                        ExportFormat.PRINT_PDF to Icons.Rounded.PictureAsPdf,
+                        ExportFormat.FORMATTED_DOCX to Icons.Rounded.Description
+                    )
+                    val top = all.firstOrNull { it.first == recommendedFormat }
+                    if (top != null) listOf(top) + all.filterNot { it.first == recommendedFormat } else all
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                orderedFormats.forEach { (fmt, icon) ->
+                    ExportFormatCard(
+                        format = fmt,
+                        icon = icon,
+                        recommended = fmt == recommendedFormat,
+                        onExport = { onExport(fmt) }
+                    )
+                }
             }
         }
     }
@@ -920,67 +900,139 @@ private fun KindleReaderSheet(
 }
 
 @Composable
-private fun ExportFormatRow(
+private fun ExportFormatCard(
     format: ExportFormat,
     icon: ImageVector,
     recommended: Boolean,
     onExport: () -> Unit
 ) {
-    Row(
+    Surface(
+        shape = ModernCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (recommended) 1.25.dp else 0.75.dp,
+            color = if (recommended) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(ModernCardShape)
+            .clickable(onClick = onExport)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (recommended) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(14.dp))
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = format.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (recommended) {
-                    Spacer(modifier = Modifier.width(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (recommended) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (recommended) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = ModernPillShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = ".${format.extension.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (recommended) {
+                            Surface(
+                                shape = ModernPillShape,
+                                color = MaterialTheme.colorScheme.primary
+                            ) {
+                                Text(
+                                    text = "Recommended",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Text(
-                        text = "· Recommended",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = format.title.substringBefore(" (."),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = format.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                if (!recommended) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(20.dp)
+                    )
+                }
             }
-            Text(
-                text = format.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        if (recommended) {
-            Button(
-                onClick = onExport,
-                shape = ModernPillShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text("Export")
-            }
-        } else {
-            OutlinedButton(
-                onClick = onExport,
-                shape = ModernPillShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text("Export")
+
+            if (recommended) {
+                Button(
+                    onClick = onExport,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = ModernPillShape,
+                    contentPadding = PaddingValues(vertical = 11.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Export .${format.extension}")
+                }
             }
         }
     }

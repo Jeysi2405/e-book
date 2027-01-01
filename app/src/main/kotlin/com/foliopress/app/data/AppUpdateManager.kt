@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.9.2",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Made the Books screen top bar steady and pinned while displaying the Books screen title and manuscript count pill",
+                    "Redesigned all seven bottom sheets with a unified 28dp sheet shell, circular icon headers, close buttons, hairline dividers, and grounded action footers",
+                    "Upgraded Import Manuscript and Book Info sheets with a live format preset spec card and a live miniature book cover preview",
+                    "Upgraded Chapters and Edit Block sheets with numbered chapter badges, word counts, live character counters, scene break preview, and grouped structural actions",
+                    "Upgraded Export Manuscript, Default Preset Picker, and What's New sheets with emphasized recommended format cards, trim badges, and clean bullet lists"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.8.6",
                 date = "2027-01-02",
                 highlights = listOf(
