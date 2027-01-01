@@ -1,0 +1,205 @@
+package com.foliopress.app.data
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import com.foliopress.app.domain.AppUpdateInfo
+import com.foliopress.app.domain.ReleaseLogEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Checks GitHub Releases for newer signed builds of FolioPress and downloads the APK in-app.
+ */
+class AppUpdateManager(private val context: Context) {
+
+    suspend fun checkForUpdate(currentVersion: String): Result<AppUpdateInfo?> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = URL(LATEST_RELEASE_API_URL)
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12_000
+                    readTimeout = 15_000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "FolioPress-Android/$currentVersion")
+                }
+
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        error("Update check failed (HTTP $code)")
+                    }
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    parseReleaseIfNewer(body, currentVersion)
+                } finally {
+                    conn.disconnect()
+                }
+            }
+        }
+
+    suspend fun downloadUpdateApk(
+        update: AppUpdateInfo,
+        onProgress: (Float) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            updatesDir.listFiles()?.forEach { it.delete() }
+
+            val safeName = update.assetName.ifBlank { "FolioPress-${update.tagName}.apk" }
+            val outFile = File(updatesDir, safeName)
+
+            val conn = openRedirectedConnection(update.downloadUrl)
+            try {
+                val totalBytes = conn.contentLengthLong
+                var downloaded = 0L
+                val buffer = ByteArray(16 * 1024)
+
+                conn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0L) {
+                                onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
+                            }
+                        }
+                    }
+                }
+                onProgress(1f)
+                outFile
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    fun createInstallIntent(apkFile: File): Intent {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            apkFile
+        )
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun openRedirectedConnection(startUrl: String): HttpURLConnection {
+        var currentUrl = startUrl
+        repeat(6) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                setRequestProperty("User-Agent", "FolioPress-Android")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) error("Redirect without location")
+                currentUrl = loc
+            } else if (code in 200..299) {
+                return conn
+            } else {
+                conn.disconnect()
+                error("Download failed (HTTP $code)")
+            }
+        }
+        error("Too many redirects while downloading update")
+    }
+
+    companion object {
+        const val REPO_OWNER = "Jeysi2405"
+        const val REPO_NAME = "e-book"
+        const val LATEST_RELEASE_API_URL =
+            "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
+        const val RELEASES_PAGE_URL =
+            "https://github.com/$REPO_OWNER/$REPO_NAME/releases/latest"
+
+        val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
+            ReleaseLogEntry(
+                version = "1.0.0",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Import Word (.docx), PDF (.pdf), RTF, and text manuscripts with automatic chapter detection",
+                    "Proofread and auto-fix typos, repeated words, spacing defects, capitalization, and book typography",
+                    "Format automatically for Kindle/KDP e-books, KDP print trims (6x9, 5x8, 5.5x8.5), and standard print manuscripts",
+                    "Edit chapters, paragraphs, metadata, alignment, margins, fonts, and indentation manually with live preview",
+                    "Export valid EPUB 3.0 e-books, print-ready PDFs, and formatted Word (.docx) manuscripts"
+                )
+            )
+        )
+
+        private val parser = Json { ignoreUnknownKeys = true }
+
+        fun parseReleaseIfNewer(releaseJson: String, currentVersion: String): AppUpdateInfo? {
+            val root = parser.parseToJsonElement(releaseJson).jsonObject
+            val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (tag.isBlank()) return null
+
+            val remoteVersion = tag.removePrefix("v").removePrefix("V")
+            if (!isNewerVersion(remoteVersion, currentVersion)) return null
+
+            val assets = root["assets"] as? JsonArray ?: return null
+            val apkAsset = assets
+                .mapNotNull { it as? JsonObject }
+                .firstOrNull { asset ->
+                    val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    name.endsWith(".apk", ignoreCase = true)
+                } ?: return null
+
+            val downloadUrl = apkAsset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val assetName = apkAsset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (downloadUrl.isBlank()) return null
+
+            val notes = root["body"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val releaseUrl = root["html_url"]?.jsonPrimitive?.contentOrNull?.trim()
+                .orEmpty()
+                .ifBlank { RELEASES_PAGE_URL }
+
+            return AppUpdateInfo(
+                versionName = remoteVersion,
+                tagName = tag,
+                releaseNotes = notes,
+                downloadUrl = downloadUrl,
+                assetName = assetName,
+                releaseUrl = releaseUrl
+            )
+        }
+
+        fun isNewerVersion(remote: String, current: String): Boolean {
+            val rParts = remote.removePrefix("v").removePrefix("V")
+                .split(".")
+                .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+            val cParts = current.removePrefix("v").removePrefix("V")
+                .split(".")
+                .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+
+            val maxLen = maxOf(rParts.size, cParts.size)
+            for (i in 0 until maxLen) {
+                val r = rParts.getOrElse(i) { 0 }
+                val c = cParts.getOrElse(i) { 0 }
+                if (r > c) return true
+                if (r < c) return false
+            }
+            return false
+        }
+    }
+}
