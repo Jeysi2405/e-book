@@ -51,7 +51,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -79,7 +78,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -183,8 +181,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val booksTopBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -206,9 +203,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     }
 
     LaunchedEffect(state.activeTab) {
-        scrollBehavior.state.heightOffset = 0f
-        scrollBehavior.state.contentOffset = 0f
-        booksTopBarScrollBehavior.state.contentOffset = 0f
+        topBarScrollBehavior.state.contentOffset = 0f
     }
 
     LaunchedEffect(state.statusBanner, state.errorMessage) {
@@ -220,13 +215,8 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val activeScrollConnection = if (state.activeTab == MainTab.STUDIO) {
-            booksTopBarScrollBehavior.nestedScrollConnection
-        } else {
-            scrollBehavior.nestedScrollConnection
-        }
         Scaffold(
-            modifier = Modifier.nestedScroll(activeScrollConnection),
+            modifier = Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 if (!state.showSettingsSheet) {
@@ -234,17 +224,17 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 }
             },
         topBar = {
-            if (state.activeTab == MainTab.STUDIO) {
-                Column {
-                    TopAppBar(
-                        scrollBehavior = booksTopBarScrollBehavior,
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            scrolledContainerColor = MaterialTheme.colorScheme.background,
-                            titleContentColor = MaterialTheme.colorScheme.onBackground,
-                            actionIconContentColor = MaterialTheme.colorScheme.onBackground
-                        ),
-                        title = {
+            Column {
+                TopAppBar(
+                    scrollBehavior = topBarScrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                    ),
+                    title = {
+                        if (state.activeTab == MainTab.STUDIO) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -274,8 +264,33 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                                     }
                                 }
                             }
-                        },
-                        actions = {
+                        } else {
+                            val activeTitle = state.activeProject?.metadata?.title
+                            Column {
+                                Text(
+                                    text = state.activeTab.label,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = if (activeTitle.isNullOrBlank()) 22.sp else 20.sp,
+                                        lineHeight = if (activeTitle.isNullOrBlank()) 28.sp else 24.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!activeTitle.isNullOrBlank()) {
+                                    Text(
+                                        text = activeTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    actions = {
+                        if (state.activeTab == MainTab.STUDIO) {
                             if (state.projects.isNotEmpty()) {
                                 FilledTonalButton(
                                     onClick = { viewModel.setImportSheetVisible(true) },
@@ -296,92 +311,31 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                                     Text("Import", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
-                            IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
-                                    if (state.availableUpdate != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 2.dp, y = (-2).dp)
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onBackground)
-                                        )
-                                    }
-                                }
+                        } else if (state.activeProject != null) {
+                            IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
+                                Icon(Icons.Rounded.Info, contentDescription = "Book info")
                             }
                         }
-                    )
-                    ModernHairline(
-                        modifier = Modifier.alpha(booksTopBarScrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
-                    )
-                }
-            } else {
-                val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                val titleSize = lerp(27.sp, 19.sp, collapsedFraction)
-                val titleLineHeight = lerp(33.sp, 24.sp, collapsedFraction)
-
-                Column {
-                    MediumTopAppBar(
-                        scrollBehavior = scrollBehavior,
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            scrolledContainerColor = MaterialTheme.colorScheme.background,
-                            titleContentColor = MaterialTheme.colorScheme.onBackground,
-                            actionIconContentColor = MaterialTheme.colorScheme.onBackground
-                        ),
-                        title = {
-                            Column {
-                                Text(
-                                    text = state.activeTab.label,
-                                    style = MaterialTheme.typography.headlineLarge.copy(
-                                        fontSize = titleSize,
-                                        lineHeight = titleLineHeight
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val subtitle = state.activeProject?.metadata?.title
-                                if (!subtitle.isNullOrBlank() && collapsedFraction < 0.7f) {
-                                    Text(
-                                        text = subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.alpha((1f - collapsedFraction * 1.4f).coerceIn(0f, 1f))
+                        IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                                if (state.availableUpdate != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 2.dp, y = (-2).dp)
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.onBackground)
                                     )
                                 }
                             }
-                        },
-                        actions = {
-                            if (state.activeProject != null) {
-                                IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
-                                    Icon(Icons.Rounded.Info, contentDescription = "Book info")
-                                }
-                            }
-                            IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
-                                    if (state.availableUpdate != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 2.dp, y = (-2).dp)
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onBackground)
-                                        )
-                                    }
-                                }
-                            }
                         }
-                    )
-                    ModernHairline(
-                        modifier = Modifier.alpha(scrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
-                    )
-                }
+                    }
+                )
+                ModernHairline(
+                    modifier = Modifier.alpha(topBarScrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
+                )
             }
         },
         bottomBar = {

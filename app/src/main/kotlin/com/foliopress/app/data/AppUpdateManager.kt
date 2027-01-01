@@ -135,6 +135,16 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.9.8",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Made every screen top bar steady and pinned so Books, Proofread, Edit, Export, and Settings always display the screen name",
+                    "Redesigned the Proofread screen with an animated readiness score ring, editorial review status badge, and collapsible readability insights",
+                    "Upgraded proofread suggestion cards with severity badges, clear rule titles, tinted inline diff previews, and smooth list item animations",
+                    "Improved category filter pills, clean manuscript completion state, and empty manuscript placeholders"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.9.2",
                 date = "2027-01-02",
                 highlights = listOf(
