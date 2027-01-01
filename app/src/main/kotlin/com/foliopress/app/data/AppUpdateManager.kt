@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.2.4",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned all four tabs for a clean, paper-first layout with less visual clutter",
+                    "Moved import options into a dedicated Import sheet with a quick library FAB and delete confirmations",
+                    "Simplified Proofread with a compact summary header and collapsible manuscript stats",
+                    "Turned Edit into a calm document sheet with bottom-sheet block editing, chapter manager, and collapsible margin controls",
+                    "Aligned live print preview 1:1 with PDF export typography, added full-chapter Kindle preview, and added atomic saves with smooth slider debouncing"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.0.2",
                 date = "2027-01-02",
                 highlights = listOf(

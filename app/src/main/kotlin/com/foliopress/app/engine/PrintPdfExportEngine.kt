@@ -18,20 +18,37 @@ import kotlin.math.roundToInt
  */
 object PrintPdfExportEngine {
 
-    fun exportToStream(project: ManuscriptProject, outputStream: OutputStream): Int {
-        val baseTypeface = resolveTypeface(project.formatSettings.fontFamily)
-
+    /**
+     * Returns an Android Paint-backed TextMeasurer matching PDF rendering 1:1.
+     * Falls back cleanly to analytical measurement in pure JVM unit tests.
+     */
+    fun createTextMeasurer(fontFamily: BookFontFamily): BookPaginationEngine.TextMeasurer {
+        val baseTypeface = resolveTypeface(fontFamily)
+        val probePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 12f
+            typeface = baseTypeface
+        }
+        if (probePaint.measureText("M") <= 0f) {
+            return BookPaginationEngine.fallbackMeasurer
+        }
+        val variants = buildTypefaceVariants(baseTypeface)
         val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val measurer = BookPaginationEngine.TextMeasurer { text, fontSizePt, isBold, isItalic ->
+        return BookPaginationEngine.TextMeasurer { text, fontSizePt, isBold, isItalic ->
             measurePaint.textSize = fontSizePt
-            measurePaint.typeface = styledTypeface(baseTypeface, isBold, isItalic)
+            measurePaint.typeface = variants.resolve(isBold, isItalic)
             measurePaint.measureText(text)
         }
+    }
 
+    fun exportToStream(project: ManuscriptProject, outputStream: OutputStream): Int {
+        val fontFamily = project.formatSettings.fontFamily
+        val measurer = createTextMeasurer(fontFamily)
         val pages = BookPaginationEngine.paginate(project, measurer)
         val pdf = PdfDocument()
 
         try {
+            val baseTypeface = resolveTypeface(fontFamily)
+            val variants = buildTypefaceVariants(baseTypeface)
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(24, 24, 24)
             }
@@ -55,75 +72,15 @@ object PrintPdfExportEngine {
                 val canvas = pdfPage.canvas
                 canvas.drawColor(Color.WHITE)
 
-                val textLeft = page.leftMarginPt
-                val textRight = page.pageWidthPt - page.rightMarginPt
-                val usableWidth = (textRight - textLeft).coerceAtLeast(80f)
-
-                // Running header
-                page.runningHeader?.takeIf { it.isNotBlank() }?.let { header ->
-                    mutedPaint.textSize = 8.5f
-                    mutedPaint.typeface = styledTypeface(baseTypeface, isBold = false, isItalic = true)
-                    val headerW = mutedPaint.measureText(header)
-                    val headerX = textLeft + (usableWidth - headerW) / 2f
-                    val headerY = (page.topMarginPt * 0.62f).coerceAtLeast(18f)
-                    canvas.drawText(header, headerX, headerY, mutedPaint)
-                }
-
-                // Body & structural lines
-                for (line in page.lines) {
-                    if (line.style == BookPaginationEngine.LineStyle.CHAPTER_RULE) {
-                        val ruleWidth = usableWidth * 0.28f
-                        val startX = textLeft + (usableWidth - ruleWidth) / 2f
-                        canvas.drawLine(startX, line.yBaselinePt, startX + ruleWidth, line.yBaselinePt, rulePaint)
-                        continue
-                    }
-
-                    textPaint.textSize = line.fontSizePt
-                    textPaint.typeface = styledTypeface(baseTypeface, line.isBold, line.isItalic)
-                    textPaint.color = when (line.style) {
-                        BookPaginationEngine.LineStyle.CHAPTER_SUBTITLE,
-                        BookPaginationEngine.LineStyle.BOOK_PUBLISHER -> Color.rgb(95, 95, 95)
-                        else -> Color.rgb(24, 24, 24)
-                    }
-
-                    // TOC entry with dot leaders & right-aligned page number
-                    if (line.style == BookPaginationEngine.LineStyle.TOC_ENTRY && line.rightColumnText != null) {
-                        drawTocLine(canvas, line, textLeft, textRight, textPaint, mutedPaint)
-                        continue
-                    }
-
-                    // Blockquote vertical accent bar
-                    if (line.style == BookPaginationEngine.LineStyle.BLOCKQUOTE) {
-                        val barX = textLeft + line.xOffsetPt - 9f
-                        canvas.drawLine(barX, line.yBaselinePt - line.fontSizePt * 0.9f, barX, line.yBaselinePt + 2.5f, rulePaint)
-                    }
-
-                    val lineStartX = textLeft + line.xOffsetPt
-                    val lineAvailW = (textRight - lineStartX).coerceAtLeast(40f)
-
-                    if (line.justifyLine) {
-                        drawJustifiedLine(canvas, line.text, lineStartX, line.yBaselinePt, lineAvailW, textPaint)
-                    } else {
-                        val measuredW = textPaint.measureText(line.text)
-                        val drawX = when (line.alignment) {
-                            BookTextAlignment.CENTER -> textLeft + (usableWidth - measuredW) / 2f
-                            BookTextAlignment.RIGHT -> textRight - measuredW
-                            BookTextAlignment.LEFT, BookTextAlignment.JUSTIFIED -> lineStartX
-                        }
-                        canvas.drawText(line.text, drawX, line.yBaselinePt, textPaint)
-                    }
-                }
-
-                // Page number footer
-                page.displayPageNumber?.let { num ->
-                    mutedPaint.textSize = 9.2f
-                    mutedPaint.typeface = baseTypeface
-                    val label = num.toString()
-                    val numW = mutedPaint.measureText(label)
-                    val numX = textLeft + (usableWidth - numW) / 2f
-                    val numY = page.pageHeightPt - (page.bottomMarginPt * 0.48f).coerceAtLeast(16f)
-                    canvas.drawText(label, numX, numY, mutedPaint)
-                }
+                drawTypesetPage(
+                    canvas = canvas,
+                    page = page,
+                    scale = 1f,
+                    variants = variants,
+                    textPaint = textPaint,
+                    mutedPaint = mutedPaint,
+                    rulePaint = rulePaint
+                )
 
                 pdf.finishPage(pdfPage)
             }
@@ -132,6 +89,132 @@ object PrintPdfExportEngine {
             return pages.size
         } finally {
             pdf.close()
+        }
+    }
+
+    internal data class TypefaceVariants(
+        val normal: Typeface,
+        val bold: Typeface,
+        val italic: Typeface,
+        val boldItalic: Typeface
+    ) {
+        fun resolve(isBold: Boolean, isItalic: Boolean): Typeface = when {
+            isBold && isItalic -> boldItalic
+            isBold -> bold
+            isItalic -> italic
+            else -> normal
+        }
+    }
+
+    internal fun buildTypefaceVariants(base: Typeface): TypefaceVariants = TypefaceVariants(
+        normal = Typeface.create(base, Typeface.NORMAL),
+        bold = Typeface.create(base, Typeface.BOLD),
+        italic = Typeface.create(base, Typeface.ITALIC),
+        boldItalic = Typeface.create(base, Typeface.BOLD_ITALIC)
+    )
+
+    internal fun resolveTypeface(family: BookFontFamily): Typeface = when (family) {
+        BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> Typeface.SERIF
+        BookFontFamily.MODERN_SANS -> Typeface.SANS_SERIF
+        BookFontFamily.MANUSCRIPT_MONO -> Typeface.MONOSPACE
+    }
+
+    /**
+     * Shared native canvas renderer used by both PrintPdfExportEngine (scale = 1f)
+     * and the live PrintBookPageCanvas preview so preview and PDF output stay 1:1.
+     */
+    internal fun drawTypesetPage(
+        canvas: Canvas,
+        page: BookPaginationEngine.TypesetPage,
+        scale: Float,
+        variants: TypefaceVariants,
+        textPaint: Paint,
+        mutedPaint: Paint,
+        rulePaint: Paint
+    ) {
+        val textLeft = page.leftMarginPt * scale
+        val textRight = (page.pageWidthPt - page.rightMarginPt) * scale
+        val usableWidth = (textRight - textLeft).coerceAtLeast(40f * scale)
+        rulePaint.strokeWidth = (0.75f * scale).coerceAtLeast(0.75f)
+
+        // Running header (ellipsized so long titles never bleed into margins)
+        page.runningHeader?.takeIf { it.isNotBlank() }?.let { header ->
+            mutedPaint.textSize = 8.5f * scale
+            mutedPaint.typeface = variants.italic
+            val fitted = ellipsizeToWidth(header, usableWidth, mutedPaint)
+            val headerW = mutedPaint.measureText(fitted)
+            val headerX = textLeft + (usableWidth - headerW) / 2f
+            val headerY = (page.topMarginPt * 0.62f * scale).coerceAtLeast(14f * scale)
+            canvas.drawText(fitted, headerX, headerY, mutedPaint)
+        }
+
+        // Body & structural lines
+        for (line in page.lines) {
+            val yPx = line.yBaselinePt * scale
+
+            if (line.style == BookPaginationEngine.LineStyle.CHAPTER_RULE) {
+                val ruleWidth = usableWidth * 0.28f
+                val startX = textLeft + (usableWidth - ruleWidth) / 2f
+                canvas.drawLine(startX, yPx, startX + ruleWidth, yPx, rulePaint)
+                continue
+            }
+
+            textPaint.textSize = line.fontSizePt * scale
+            textPaint.typeface = variants.resolve(line.isBold, line.isItalic)
+            textPaint.color = when (line.style) {
+                BookPaginationEngine.LineStyle.CHAPTER_SUBTITLE,
+                BookPaginationEngine.LineStyle.BOOK_PUBLISHER -> Color.rgb(95, 95, 95)
+                else -> Color.rgb(24, 24, 24)
+            }
+
+            // TOC entry with dot leaders & right-aligned page number
+            if (line.style == BookPaginationEngine.LineStyle.TOC_ENTRY && line.rightColumnText != null) {
+                drawTocLine(canvas, line, yPx, scale, textLeft, textRight, textPaint, mutedPaint)
+                continue
+            }
+
+            // Blockquote vertical accent bar
+            if (line.style == BookPaginationEngine.LineStyle.BLOCKQUOTE) {
+                val barX = textLeft + (line.xOffsetPt - 9f) * scale
+                canvas.drawLine(
+                    barX,
+                    yPx - line.fontSizePt * 0.9f * scale,
+                    barX,
+                    yPx + 2.5f * scale,
+                    rulePaint
+                )
+            }
+
+            val lineStartX = textLeft + line.xOffsetPt * scale
+            val rightInsetPx = if (line.style == BookPaginationEngine.LineStyle.BLOCKQUOTE) {
+                line.xOffsetPt * 0.6f * scale
+            } else {
+                0f
+            }
+            val lineAvailW = (textRight - rightInsetPx - lineStartX).coerceAtLeast(30f * scale)
+
+            if (line.justifyLine) {
+                drawJustifiedLine(canvas, line.text, lineStartX, yPx, lineAvailW, textPaint)
+            } else {
+                val measuredW = textPaint.measureText(line.text)
+                val drawX = when (line.alignment) {
+                    BookTextAlignment.CENTER -> textLeft + (usableWidth - measuredW) / 2f
+                    BookTextAlignment.RIGHT -> textRight - rightInsetPx - measuredW
+                    BookTextAlignment.LEFT, BookTextAlignment.JUSTIFIED -> lineStartX
+                }
+                canvas.drawText(line.text, drawX, yPx, textPaint)
+            }
+        }
+
+        // Page number footer
+        page.displayPageNumber?.let { num ->
+            mutedPaint.textSize = 9.2f * scale
+            mutedPaint.typeface = variants.normal
+            val label = num.toString()
+            val numW = mutedPaint.measureText(label)
+            val numX = textLeft + (usableWidth - numW) / 2f
+            val numY = (page.pageHeightPt - (page.bottomMarginPt * 0.48f).coerceAtLeast(16f)) * scale
+            canvas.drawText(label, numX, numY, mutedPaint)
         }
     }
 
@@ -162,6 +245,8 @@ object PrintPdfExportEngine {
     private fun drawTocLine(
         canvas: Canvas,
         line: BookPaginationEngine.TypesetLine,
+        baselineY: Float,
+        scale: Float,
         textLeft: Float,
         textRight: Float,
         textPaint: Paint,
@@ -169,36 +254,32 @@ object PrintPdfExportEngine {
     ) {
         val pageStr = line.rightColumnText.orEmpty()
         val pageW = textPaint.measureText(pageStr)
-        canvas.drawText(line.text, textLeft, line.yBaselinePt, textPaint)
-        canvas.drawText(pageStr, textRight - pageW, line.yBaselinePt, textPaint)
+        val maxTitleW = (textRight - textLeft - pageW - 14f * scale).coerceAtLeast(24f * scale)
+        val fittedTitle = ellipsizeToWidth(line.text, maxTitleW, textPaint)
 
-        // Subtle dotted leader between chapter title and page number
-        val titleEnd = textLeft + textPaint.measureText(line.text) + 8f
-        val dotsEnd = textRight - pageW - 8f
-        if (dotsEnd > titleEnd + 12f) {
-            mutedPaint.textSize = line.fontSizePt * 0.85f
-            val dotStep = 6f
+        canvas.drawText(fittedTitle, textLeft, baselineY, textPaint)
+        canvas.drawText(pageStr, textRight - pageW, baselineY, textPaint)
+
+        val titleEnd = textLeft + textPaint.measureText(fittedTitle) + 8f * scale
+        val dotsEnd = textRight - pageW - 8f * scale
+        if (dotsEnd > titleEnd + 10f * scale) {
+            mutedPaint.textSize = line.fontSizePt * 0.85f * scale
+            val dotStep = 6f * scale
             var x = titleEnd
             while (x < dotsEnd) {
-                canvas.drawText(".", x, line.yBaselinePt, mutedPaint)
+                canvas.drawText(".", x, baselineY, mutedPaint)
                 x += dotStep
             }
         }
     }
 
-    private fun resolveTypeface(family: BookFontFamily): Typeface = when (family) {
-        BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> Typeface.SERIF
-        BookFontFamily.MODERN_SANS -> Typeface.SANS_SERIF
-        BookFontFamily.MANUSCRIPT_MONO -> Typeface.MONOSPACE
-    }
-
-    private fun styledTypeface(base: Typeface, isBold: Boolean, isItalic: Boolean): Typeface {
-        val style = when {
-            isBold && isItalic -> Typeface.BOLD_ITALIC
-            isBold -> Typeface.BOLD
-            isItalic -> Typeface.ITALIC
-            else -> Typeface.NORMAL
+    private fun ellipsizeToWidth(text: String, maxWidth: Float, paint: Paint): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        val ellipsis = "…"
+        var end = text.length
+        while (end > 1 && paint.measureText(text.substring(0, end) + ellipsis) > maxWidth) {
+            end--
         }
-        return Typeface.create(base, style)
+        return text.substring(0, end).trimEnd() + ellipsis
     }
 }

@@ -12,21 +12,17 @@ import com.foliopress.app.engine.ManuscriptAnalyzer
 import com.foliopress.app.engine.PrintPdfExportEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
- * Local storage for saved manuscripts and cached export artifacts (EPUB, PDF, DOCX).
+ * Local storage for saved manuscripts (with atomic JSON writes) and cached export
+ * artifacts (EPUB, PDF, DOCX).
  */
 class ManuscriptRepository(private val context: Context) {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        prettyPrint = true
-        encodeDefaults = true
-    }
 
     private val manuscriptsDir: File
         get() = File(context.filesDir, "manuscripts").apply { mkdirs() }
@@ -35,23 +31,16 @@ class ManuscriptRepository(private val context: Context) {
         get() = File(context.cacheDir, "exports").apply { mkdirs() }
 
     suspend fun loadProjects(): List<ManuscriptProject> = withContext(Dispatchers.IO) {
-        manuscriptsDir.listFiles { file -> file.extension == "json" }
-            .orEmpty()
-            .mapNotNull { file ->
-                runCatching {
-                    json.decodeFromString<ManuscriptProject>(file.readText(Charsets.UTF_8))
-                }.getOrNull()
-            }
-            .sortedByDescending { it.updatedAtEpochMs }
+        readProjectsFromDirectory(manuscriptsDir).first
     }
 
     suspend fun saveProject(project: ManuscriptProject) = withContext(Dispatchers.IO) {
-        val file = File(manuscriptsDir, "${project.id}.json")
-        file.writeText(json.encodeToString(project), Charsets.UTF_8)
+        saveProjectToDirectory(manuscriptsDir, project)
     }
 
     suspend fun deleteProject(projectId: String) = withContext(Dispatchers.IO) {
         File(manuscriptsDir, "$projectId.json").delete()
+        File(manuscriptsDir, "$projectId.json.tmp").delete()
     }
 
     suspend fun exportManuscript(
@@ -127,8 +116,66 @@ class ManuscriptRepository(private val context: Context) {
         }
     }
 
-    private fun sanitizeFileName(raw: String): String {
-        val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9]+"), "_").trim('_')
-        return cleaned.take(42).ifBlank { "FolioPress_Book" }
+    companion object {
+        private val json = Json {
+            ignoreUnknownKeys = true
+            prettyPrint = true
+            encodeDefaults = true
+        }
+
+        internal fun saveProjectToDirectory(dir: File, project: ManuscriptProject) {
+            dir.mkdirs()
+            val target = File(dir, "${project.id}.json")
+            val serialized = json.encodeToString(ManuscriptProject.serializer(), project)
+            writeTextAtomically(target, serialized)
+        }
+
+        internal fun readProjectsFromDirectory(dir: File): Pair<List<ManuscriptProject>, Int> {
+            if (!dir.exists()) return emptyList<ManuscriptProject>() to 0
+            var corruptedCount = 0
+            val projects = dir.listFiles { file -> file.isFile && file.extension == "json" }
+                .orEmpty()
+                .mapNotNull { file ->
+                    try {
+                        json.decodeFromString(ManuscriptProject.serializer(), file.readText(Charsets.UTF_8))
+                    } catch (_: Exception) {
+                        corruptedCount++
+                        null
+                    }
+                }
+                .sortedByDescending { it.updatedAtEpochMs }
+            return projects to corruptedCount
+        }
+
+        internal fun writeTextAtomically(target: File, content: String) {
+            val parent = target.parentFile
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs()
+            }
+            val tmpFile = File(parent, "${target.name}.tmp")
+            FileOutputStream(tmpFile).use { fos ->
+                fos.write(content.toByteArray(Charsets.UTF_8))
+                fos.fd.sync()
+            }
+            try {
+                Files.move(
+                    tmpFile.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: Exception) {
+                Files.move(
+                    tmpFile.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        }
+
+        internal fun sanitizeFileName(raw: String): String {
+            val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9]+"), "_").trim('_')
+            return cleaned.take(42).ifBlank { "FolioPress_Book" }
+        }
     }
 }

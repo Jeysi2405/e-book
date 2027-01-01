@@ -23,22 +23,27 @@ import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.engine.BookPaginationEngine
 import com.foliopress.app.engine.DocumentImportEngine
 import com.foliopress.app.engine.ManuscriptAnalyzer
+import com.foliopress.app.engine.PrintPdfExportEngine
 import com.foliopress.app.engine.ProofreadingEngine
 import com.foliopress.app.engine.SampleManuscriptFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class MainTab(val label: String) {
-    STUDIO("Studio"),
+    STUDIO("Books"),
     PROOFREAD("Proofread"),
-    EDITOR("Edit & Format"),
-    PREVIEW("Preview")
+    EDITOR("Edit"),
+    PREVIEW("Export")
 }
 
 data class FolioUiState(
@@ -58,6 +63,8 @@ data class FolioUiState(
     val lastExport: ExportedArtifact? = null,
     val statusBanner: String? = null,
     val errorMessage: String? = null,
+    val showImportSheet: Boolean = false,
+    val showExportSheet: Boolean = false,
     val showMetadataSheet: Boolean = false,
     val showSettingsSheet: Boolean = false,
     val availableUpdate: AppUpdateInfo? = null,
@@ -76,8 +83,12 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(FolioUiState())
     val uiState: StateFlow<FolioUiState> = _uiState.asStateFlow()
 
+    private val mutationMutex = Mutex()
     private val undoStack = ArrayDeque<ManuscriptProject>()
     private val redoStack = ArrayDeque<ManuscriptProject>()
+
+    private var sliderPreDragSnapshot: ManuscriptProject? = null
+    private var sliderDebounceJob: Job? = null
 
     init {
         loadSavedProjects()
@@ -85,18 +96,20 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadSavedProjects() {
         viewModelScope.launch {
-            val saved = repository.loadProjects()
-            if (saved.isNotEmpty()) {
-                val first = saved.first()
-                val (analysis, pages) = computeDerived(first)
-                _uiState.update {
-                    it.copy(
-                        projects = saved,
-                        activeProject = first,
-                        analysis = analysis,
-                        pages = pages,
-                        selectedChapterIndex = 0
-                    )
+            mutationMutex.withLock {
+                val saved = repository.loadProjects()
+                if (saved.isNotEmpty()) {
+                    val first = saved.first()
+                    val (analysis, pages) = computeDerived(first)
+                    _uiState.update {
+                        it.copy(
+                            projects = saved,
+                            activeProject = first,
+                            analysis = analysis,
+                            pages = pages,
+                            selectedChapterIndex = 0
+                        )
+                    }
                 }
             }
         }
@@ -128,6 +141,18 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(statusBanner = null, errorMessage = null) }
     }
 
+    fun showError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
+    fun setImportSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(showImportSheet = visible) }
+    }
+
+    fun setExportSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(showExportSheet = visible) }
+    }
+
     fun setMetadataSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(showMetadataSheet = visible) }
     }
@@ -141,142 +166,169 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         val autoFix = _uiState.value.autoFixOnImport
 
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isBusy = true,
-                    busyMessage = "Analyzing and formatting manuscript...",
-                    errorMessage = null
-                )
-            }
-            val result = importEngine.importFromUri(uri, preset)
-            result.fold(
-                onSuccess = { imported ->
-                    val (finalProject, fixedCount) = withContext(Dispatchers.Default) {
-                        if (autoFix) {
-                            ProofreadingEngine.fixAllIssues(imported)
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                _uiState.update {
+                    it.copy(
+                        showImportSheet = false,
+                        isBusy = true,
+                        busyMessage = "Importing and formatting...",
+                        errorMessage = null
+                    )
+                }
+                val result = importEngine.importFromUri(uri, preset)
+                result.fold(
+                    onSuccess = { imported ->
+                        val (finalProject, fixedCount) = withContext(Dispatchers.Default) {
+                            if (autoFix) {
+                                ProofreadingEngine.fixAllIssues(imported)
+                            } else {
+                                imported to 0
+                            }
+                        }
+                        undoStack.clear()
+                        redoStack.clear()
+                        repository.saveProject(finalProject)
+                        val refreshedList = repository.loadProjects()
+                        val (analysis, pages) = computeDerived(finalProject)
+                        val banner = if (autoFix && fixedCount > 0) {
+                            "Imported & fixed $fixedCount issues for ${preset.shortLabel}."
                         } else {
-                            imported to 0
+                            "Imported \"${finalProject.metadata.title}\" (${analysis.issues.size} issues)."
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                busyMessage = "",
+                                projects = refreshedList,
+                                activeProject = finalProject,
+                                analysis = analysis,
+                                pages = pages,
+                                selectedChapterIndex = 0,
+                                selectedIssueCategory = null,
+                                canUndo = false,
+                                canRedo = false,
+                                lastExport = null,
+                                activeTab = if (autoFix && analysis.issues.isEmpty()) MainTab.PREVIEW else MainTab.PROOFREAD,
+                                statusBanner = banner
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                busyMessage = "",
+                                errorMessage = err.message ?: "Could not import the selected file."
+                            )
                         }
                     }
-                    undoStack.clear()
-                    redoStack.clear()
-                    repository.saveProject(finalProject)
-                    val refreshedList = repository.loadProjects()
-                    val (analysis, pages) = computeDerived(finalProject)
-                    val banner = if (autoFix && fixedCount > 0) {
-                        "Imported & auto-fixed $fixedCount typos. Formatted for ${preset.shortLabel}."
-                    } else {
-                        "Imported \"${finalProject.metadata.title}\" — ${analysis.issues.size} issues detected."
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            busyMessage = "",
-                            projects = refreshedList,
-                            activeProject = finalProject,
-                            analysis = analysis,
-                            pages = pages,
-                            selectedChapterIndex = 0,
-                            selectedIssueCategory = null,
-                            canUndo = false,
-                            canRedo = false,
-                            lastExport = null,
-                            activeTab = if (autoFix && analysis.issues.isEmpty()) MainTab.PREVIEW else MainTab.PROOFREAD,
-                            statusBanner = banner
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            busyMessage = "",
-                            errorMessage = err.message ?: "Could not import the selected file."
-                        )
-                    }
-                }
-            )
+                )
+            }
         }
     }
 
     fun loadSampleManuscript(autoFixImmediately: Boolean = false) {
         val preset = _uiState.value.selectedImportPreset
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, busyMessage = "Preparing sample manuscript...") }
-            val sample = SampleManuscriptFactory.createSample(preset)
-            val (finalProject, fixedCount) = withContext(Dispatchers.Default) {
-                if (autoFixImmediately) ProofreadingEngine.fixAllIssues(sample) else sample to 0
-            }
-            undoStack.clear()
-            redoStack.clear()
-            repository.saveProject(finalProject)
-            val refreshedList = repository.loadProjects()
-            val (analysis, pages) = computeDerived(finalProject)
-            _uiState.update {
-                it.copy(
-                    isBusy = false,
-                    busyMessage = "",
-                    projects = refreshedList,
-                    activeProject = finalProject,
-                    analysis = analysis,
-                    pages = pages,
-                    selectedChapterIndex = 0,
-                    selectedIssueCategory = null,
-                    canUndo = false,
-                    canRedo = false,
-                    lastExport = null,
-                    activeTab = if (autoFixImmediately) MainTab.PREVIEW else MainTab.PROOFREAD,
-                    statusBanner = if (autoFixImmediately) {
-                        "Sample loaded & fixed $fixedCount issues for ${preset.shortLabel}."
-                    } else {
-                        "Loaded sample draft with ${analysis.issues.size} typos ready to proofread."
-                    }
-                )
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                _uiState.update {
+                    it.copy(
+                        showImportSheet = false,
+                        isBusy = true,
+                        busyMessage = "Preparing sample draft..."
+                    )
+                }
+                val sample = SampleManuscriptFactory.createSample(preset)
+                val (finalProject, fixedCount) = withContext(Dispatchers.Default) {
+                    if (autoFixImmediately) ProofreadingEngine.fixAllIssues(sample) else sample to 0
+                }
+                undoStack.clear()
+                redoStack.clear()
+                repository.saveProject(finalProject)
+                val refreshedList = repository.loadProjects()
+                val (analysis, pages) = computeDerived(finalProject)
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyMessage = "",
+                        projects = refreshedList,
+                        activeProject = finalProject,
+                        analysis = analysis,
+                        pages = pages,
+                        selectedChapterIndex = 0,
+                        selectedIssueCategory = null,
+                        canUndo = false,
+                        canRedo = false,
+                        lastExport = null,
+                        activeTab = if (autoFixImmediately) MainTab.PREVIEW else MainTab.PROOFREAD,
+                        statusBanner = if (autoFixImmediately) {
+                            "Sample loaded & fixed $fixedCount issues."
+                        } else {
+                            "Loaded sample draft (${analysis.issues.size} issues to proofread)."
+                        }
+                    )
+                }
             }
         }
     }
 
     fun openProject(project: ManuscriptProject) {
         viewModelScope.launch {
-            undoStack.clear()
-            redoStack.clear()
-            val (analysis, pages) = computeDerived(project)
-            _uiState.update {
-                it.copy(
-                    activeProject = project,
-                    analysis = analysis,
-                    pages = pages,
-                    selectedChapterIndex = 0,
-                    selectedIssueCategory = null,
-                    canUndo = false,
-                    canRedo = false,
-                    lastExport = null,
-                    statusBanner = "Opened \"${project.metadata.title}\""
-                )
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                undoStack.clear()
+                redoStack.clear()
+                val (analysis, pages) = computeDerived(project)
+                _uiState.update {
+                    it.copy(
+                        activeProject = project,
+                        analysis = analysis,
+                        pages = pages,
+                        selectedChapterIndex = 0,
+                        selectedIssueCategory = null,
+                        canUndo = false,
+                        canRedo = false,
+                        lastExport = null,
+                        statusBanner = "Opened \"${project.metadata.title}\""
+                    )
+                }
             }
         }
     }
 
     fun deleteProject(projectId: String) {
         viewModelScope.launch {
-            repository.deleteProject(projectId)
-            val remaining = repository.loadProjects()
-            val currentActive = _uiState.value.activeProject
-            val nextActive = if (currentActive?.id == projectId) remaining.firstOrNull() else currentActive
-            val (analysis, pages) = if (nextActive != null) {
-                computeDerived(nextActive)
-            } else {
-                ManuscriptAnalysis() to emptyList()
-            }
-            _uiState.update {
-                it.copy(
-                    projects = remaining,
-                    activeProject = nextActive,
-                    analysis = analysis,
-                    pages = pages,
-                    selectedChapterIndex = 0,
-                    lastExport = null
-                )
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                repository.deleteProject(projectId)
+                val remaining = repository.loadProjects()
+                val currentActive = _uiState.value.activeProject
+                val wasActive = currentActive?.id == projectId
+                val nextActive = if (wasActive) remaining.firstOrNull() else currentActive
+                if (wasActive) {
+                    undoStack.clear()
+                    redoStack.clear()
+                }
+                val (analysis, pages) = if (nextActive != null) {
+                    computeDerived(nextActive)
+                } else {
+                    ManuscriptAnalysis() to emptyList()
+                }
+                _uiState.update {
+                    it.copy(
+                        projects = remaining,
+                        activeProject = nextActive,
+                        analysis = analysis,
+                        pages = pages,
+                        selectedChapterIndex = 0,
+                        canUndo = undoStack.isNotEmpty(),
+                        canRedo = redoStack.isNotEmpty(),
+                        lastExport = null,
+                        statusBanner = "Deleted manuscript"
+                    )
+                }
             }
         }
     }
@@ -294,53 +346,59 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun fixAllIssues(category: IssueCategory? = null) {
-        val current = _uiState.value.activeProject ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, busyMessage = "Fixing typographical errors...") }
-            val (updated, count) = withContext(Dispatchers.Default) {
-                ProofreadingEngine.fixAllIssues(current, category)
-            }
-            if (count > 0) {
-                commitMutation(
-                    previous = current,
-                    updated = updated,
-                    banner = if (category == null) {
-                        "Fixed $count errors across your manuscript."
-                    } else {
-                        "Fixed $count ${category.label.lowercase()} issues."
-                    }
-                )
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        busyMessage = "",
-                        statusBanner = "No errors left to fix."
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                val current = _uiState.value.activeProject ?: return@withLock
+                _uiState.update { it.copy(isBusy = true, busyMessage = "Fixing manuscript issues...") }
+                val (updated, count) = withContext(Dispatchers.Default) {
+                    ProofreadingEngine.fixAllIssues(current, category)
+                }
+                if (count > 0) {
+                    commitMutationLocked(
+                        previous = current,
+                        updated = updated,
+                        banner = if (category == null) {
+                            "Fixed $count issues across your manuscript."
+                        } else {
+                            "Fixed $count ${category.label.lowercase()} issues."
+                        }
                     )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyMessage = "",
+                            statusBanner = "No issues left to fix."
+                        )
+                    }
                 }
             }
         }
     }
 
     fun autoProofreadAndFormat(preset: PublishingPreset) {
-        val current = _uiState.value.activeProject ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, busyMessage = "Proofreading & formatting for ${preset.shortLabel}...") }
-            val (updated, count) = withContext(Dispatchers.Default) {
-                val withPreset = current.copy(formatSettings = preset.defaultSettings())
-                ProofreadingEngine.fixAllIssues(withPreset)
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                val current = _uiState.value.activeProject ?: return@withLock
+                _uiState.update { it.copy(isBusy = true, busyMessage = "Proofreading & formatting...") }
+                val (updated, count) = withContext(Dispatchers.Default) {
+                    val withPreset = current.copy(formatSettings = preset.defaultSettings())
+                    ProofreadingEngine.fixAllIssues(withPreset)
+                }
+                commitMutationLocked(
+                    previous = current,
+                    updated = updated,
+                    banner = "Fixed $count issues for ${preset.shortLabel}."
+                )
+                _uiState.update { it.copy(activeTab = MainTab.PREVIEW) }
             }
-            commitMutation(
-                previous = current,
-                updated = updated,
-                banner = "Fixed $count typos & formatted for ${preset.displayName}."
-            )
-            _uiState.update { it.copy(activeTab = MainTab.PREVIEW) }
         }
     }
 
     fun applyPreset(preset: PublishingPreset) {
-        mutateActiveProject(banner = "Applied ${preset.displayName} format") { current ->
+        mutateActiveProject(banner = "Applied ${preset.shortLabel} preset") { current ->
             current.copy(
                 formatSettings = preset.defaultSettings(),
                 updatedAtEpochMs = System.currentTimeMillis()
@@ -357,8 +415,57 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Immediate UI update for continuous slider drags without flooding disk I/O
+     * or undo history. Call [commitFormatSliderDrag] when the drag ends.
+     */
+    fun previewFormatSettings(transform: (FormatSettings) -> FormatSettings) {
+        val current = _uiState.value.activeProject ?: return
+        if (sliderPreDragSnapshot == null) {
+            sliderPreDragSnapshot = current
+        }
+        val nextSettings = transform(current.formatSettings)
+        if (nextSettings == current.formatSettings) return
+
+        val updated = current.copy(
+            formatSettings = nextSettings,
+            updatedAtEpochMs = System.currentTimeMillis()
+        )
+        _uiState.update { it.copy(activeProject = updated, lastExport = null) }
+
+        sliderDebounceJob?.cancel()
+        sliderDebounceJob = viewModelScope.launch {
+            delay(220L)
+            commitFormatSliderDragInternal()
+        }
+    }
+
+    fun commitFormatSliderDrag() {
+        sliderDebounceJob?.cancel()
+        sliderDebounceJob = null
+        viewModelScope.launch {
+            commitFormatSliderDragInternal()
+        }
+    }
+
+    private suspend fun commitFormatSliderDragInternal() {
+        mutationMutex.withLock {
+            val previous = sliderPreDragSnapshot ?: return@withLock
+            val current = _uiState.value.activeProject ?: return@withLock
+            sliderPreDragSnapshot = null
+            if (current.formatSettings == previous.formatSettings) return@withLock
+            commitMutationLocked(previous = previous, updated = current, banner = null)
+        }
+    }
+
+    private fun cancelPendingSliderCommit() {
+        sliderDebounceJob?.cancel()
+        sliderDebounceJob = null
+        sliderPreDragSnapshot = null
+    }
+
     fun updateMetadata(metadata: BookMetadata) {
-        mutateActiveProject(banner = "Book metadata updated") { current ->
+        mutateActiveProject(banner = "Book info saved") { current ->
             current.copy(
                 metadata = metadata,
                 updatedAtEpochMs = System.currentTimeMillis()
@@ -370,10 +477,11 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     // --- Manual Chapter & Block Editing ---
 
     fun addChapter(title: String = "") {
-        val current = _uiState.value.activeProject ?: return
-        val chapterTitle = title.ifBlank { "Chapter ${current.chapters.size + 1}" }
-        val newIndex = current.chapters.size
-        mutateActiveProject(banner = "Added \"$chapterTitle\"") { proj ->
+        mutateActiveProject(
+            banner = null,
+            selectChapter = { proj -> proj.chapters.lastIndex.coerceAtLeast(0) }
+        ) { proj ->
+            val chapterTitle = title.ifBlank { "Chapter ${proj.chapters.size + 1}" }
             proj.copy(
                 chapters = proj.chapters + ManuscriptChapter(
                     title = chapterTitle,
@@ -382,11 +490,10 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                 updatedAtEpochMs = System.currentTimeMillis()
             )
         }
-        _uiState.update { it.copy(selectedChapterIndex = newIndex) }
     }
 
     fun updateChapterHeader(chapterIndex: Int, newTitle: String, newSubtitle: String) {
-        mutateActiveProject(banner = "Updated chapter heading") { proj ->
+        mutateActiveProject(banner = "Chapter updated") { proj ->
             proj.copy(
                 chapters = proj.chapters.mapIndexed { idx, ch ->
                     if (idx == chapterIndex) ch.copy(title = newTitle.ifBlank { ch.title }, subtitle = newSubtitle) else ch
@@ -397,32 +504,33 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun moveChapter(chapterIndex: Int, delta: Int) {
-        val current = _uiState.value.activeProject ?: return
-        val target = chapterIndex + delta
-        if (target !in current.chapters.indices) return
-        mutateActiveProject { proj ->
+        mutateActiveProject(
+            selectChapter = { proj -> (chapterIndex + delta).coerceIn(0, (proj.chapters.size - 1).coerceAtLeast(0)) }
+        ) { proj ->
+            val target = chapterIndex + delta
+            if (chapterIndex !in proj.chapters.indices || target !in proj.chapters.indices) return@mutateActiveProject proj
             val list = proj.chapters.toMutableList()
             val item = list.removeAt(chapterIndex)
             list.add(target, item)
             proj.copy(chapters = list, updatedAtEpochMs = System.currentTimeMillis())
         }
-        _uiState.update { it.copy(selectedChapterIndex = target) }
     }
 
     fun deleteChapter(chapterIndex: Int) {
         val current = _uiState.value.activeProject ?: return
         if (current.chapters.size <= 1) {
-            _uiState.update { it.copy(errorMessage = "A manuscript must have at least one chapter.") }
+            _uiState.update { it.copy(errorMessage = "A manuscript needs at least one chapter.") }
             return
         }
-        mutateActiveProject(banner = "Deleted chapter") { proj ->
+        mutateActiveProject(
+            banner = "Chapter deleted",
+            selectChapter = { proj -> chapterIndex.coerceIn(0, (proj.chapters.size - 1).coerceAtLeast(0)) }
+        ) { proj ->
+            if (proj.chapters.size <= 1 || chapterIndex !in proj.chapters.indices) return@mutateActiveProject proj
             proj.copy(
                 chapters = proj.chapters.filterIndexed { idx, _ -> idx != chapterIndex },
                 updatedAtEpochMs = System.currentTimeMillis()
             )
-        }
-        _uiState.update {
-            it.copy(selectedChapterIndex = chapterIndex.coerceAtMost((current.chapters.size - 2).coerceAtLeast(0)))
         }
     }
 
@@ -509,47 +617,57 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun undo() {
-        val current = _uiState.value.activeProject ?: return
-        if (undoStack.isEmpty()) return
-        val previous = undoStack.removeLast()
-        redoStack.addLast(current)
         viewModelScope.launch {
-            repository.saveProject(previous)
-            val refreshedList = repository.loadProjects()
-            val (analysis, pages) = computeDerived(previous)
-            _uiState.update {
-                it.copy(
-                    projects = refreshedList,
-                    activeProject = previous,
-                    analysis = analysis,
-                    pages = pages,
-                    canUndo = undoStack.isNotEmpty(),
-                    canRedo = redoStack.isNotEmpty(),
-                    statusBanner = "Undid last change"
-                )
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                val current = _uiState.value.activeProject ?: return@withLock
+                if (undoStack.isEmpty()) return@withLock
+                val previous = undoStack.removeLast()
+                redoStack.addLast(current)
+                repository.saveProject(previous)
+                val refreshedList = repository.loadProjects()
+                val (analysis, pages) = computeDerived(previous)
+                _uiState.update {
+                    it.copy(
+                        projects = refreshedList,
+                        activeProject = previous,
+                        analysis = analysis,
+                        pages = pages,
+                        selectedChapterIndex = it.selectedChapterIndex.coerceIn(0, (previous.chapters.size - 1).coerceAtLeast(0)),
+                        canUndo = undoStack.isNotEmpty(),
+                        canRedo = redoStack.isNotEmpty(),
+                        lastExport = null,
+                        statusBanner = "Undid last change"
+                    )
+                }
             }
         }
     }
 
     fun redo() {
-        val current = _uiState.value.activeProject ?: return
-        if (redoStack.isEmpty()) return
-        val next = redoStack.removeLast()
-        undoStack.addLast(current)
         viewModelScope.launch {
-            repository.saveProject(next)
-            val refreshedList = repository.loadProjects()
-            val (analysis, pages) = computeDerived(next)
-            _uiState.update {
-                it.copy(
-                    projects = refreshedList,
-                    activeProject = next,
-                    analysis = analysis,
-                    pages = pages,
-                    canUndo = undoStack.isNotEmpty(),
-                    canRedo = redoStack.isNotEmpty(),
-                    statusBanner = "Redid change"
-                )
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                val current = _uiState.value.activeProject ?: return@withLock
+                if (redoStack.isEmpty()) return@withLock
+                val next = redoStack.removeLast()
+                undoStack.addLast(current)
+                repository.saveProject(next)
+                val refreshedList = repository.loadProjects()
+                val (analysis, pages) = computeDerived(next)
+                _uiState.update {
+                    it.copy(
+                        projects = refreshedList,
+                        activeProject = next,
+                        analysis = analysis,
+                        pages = pages,
+                        selectedChapterIndex = it.selectedChapterIndex.coerceIn(0, (next.chapters.size - 1).coerceAtLeast(0)),
+                        canUndo = undoStack.isNotEmpty(),
+                        canRedo = redoStack.isNotEmpty(),
+                        lastExport = null,
+                        statusBanner = "Redid change"
+                    )
+                }
             }
         }
     }
@@ -562,7 +680,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    busyMessage = "Generating ${format.title}...",
+                    busyMessage = "Building ${format.extension.uppercase()}...",
                     errorMessage = null
                 )
             }
@@ -574,6 +692,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                             isBusy = false,
                             busyMessage = "",
                             lastExport = artifact,
+                            showExportSheet = true,
                             statusBanner = "Ready: ${artifact.fileName}"
                         )
                     }
@@ -677,20 +796,30 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun mutateActiveProject(
         banner: String? = null,
+        selectChapter: ((ManuscriptProject) -> Int)? = null,
         transform: (ManuscriptProject) -> ManuscriptProject
     ) {
-        val current = _uiState.value.activeProject ?: return
-        val updated = transform(current)
-        if (updated == current) return
         viewModelScope.launch {
-            commitMutation(previous = current, updated = updated, banner = banner)
+            cancelPendingSliderCommit()
+            mutationMutex.withLock {
+                val current = _uiState.value.activeProject ?: return@withLock
+                val updated = transform(current)
+                if (updated == current) return@withLock
+                commitMutationLocked(
+                    previous = current,
+                    updated = updated,
+                    banner = banner,
+                    selectChapter = selectChapter
+                )
+            }
         }
     }
 
-    private suspend fun commitMutation(
+    private suspend fun commitMutationLocked(
         previous: ManuscriptProject,
         updated: ManuscriptProject,
-        banner: String?
+        banner: String?,
+        selectChapter: ((ManuscriptProject) -> Int)? = null
     ) {
         undoStack.addLast(previous)
         if (undoStack.size > 30) undoStack.removeFirst()
@@ -701,6 +830,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         val (analysis, pages) = computeDerived(updated)
 
         _uiState.update {
+            val desiredChapter = selectChapter?.invoke(updated) ?: it.selectedChapterIndex
             it.copy(
                 isBusy = false,
                 busyMessage = "",
@@ -708,7 +838,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                 activeProject = updated,
                 analysis = analysis,
                 pages = pages,
-                selectedChapterIndex = it.selectedChapterIndex.coerceIn(0, (updated.chapters.size - 1).coerceAtLeast(0)),
+                selectedChapterIndex = desiredChapter.coerceIn(0, (updated.chapters.size - 1).coerceAtLeast(0)),
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 lastExport = null,
@@ -721,7 +851,8 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         project: ManuscriptProject
     ): Pair<ManuscriptAnalysis, List<BookPaginationEngine.TypesetPage>> = withContext(Dispatchers.Default) {
         val analysis = ManuscriptAnalyzer.analyze(project)
-        val pages = BookPaginationEngine.paginate(project)
+        val measurer = PrintPdfExportEngine.createTextMeasurer(project.formatSettings.fontFamily)
+        val pages = BookPaginationEngine.paginate(project, measurer)
         analysis to pages
     }
 }

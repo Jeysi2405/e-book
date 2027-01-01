@@ -28,10 +28,14 @@ private val LightColorScheme = lightColorScheme(
     onBackground = InkPrimary,
     surface = CreamSurface,
     onSurface = InkPrimary,
+    surfaceContainerLowest = CreamSurface,
+    surfaceContainerLow = WarmSurfaceContainerLow,
+    surfaceContainer = WarmSurfaceContainer,
+    surfaceContainerHigh = WarmSurfaceVariant,
     surfaceVariant = WarmSurfaceVariant,
     onSurfaceVariant = MutedInk,
     outline = HairlineWarm,
-    outlineVariant = HairlineWarm
+    outlineVariant = HairlineSubtle
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -55,10 +59,14 @@ private val DarkColorScheme = darkColorScheme(
     onBackground = DarkParchmentText,
     surface = DarkSurface,
     onSurface = DarkParchmentText,
+    surfaceContainerLowest = DarkInkBg,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceVariant,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkMutedText,
     outline = DarkHairline,
-    outlineVariant = DarkHairline
+    outlineVariant = DarkHairlineSubtle
 )
 
 @Composable

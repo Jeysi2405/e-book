@@ -1,6 +1,7 @@
 package com.foliopress.app.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,15 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,12 +36,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.foliopress.app.domain.IssueCategory
@@ -61,8 +67,8 @@ fun ProofreadScreen(
     val project = state.activeProject
     if (project == null) {
         EmptyManuscriptPlaceholder(
-            title = "No Manuscript Loaded",
-            subtitle = "Import a Word (.docx) or PDF file from the Studio tab to run proofreading and manuscript analysis.",
+            title = "No Book Open",
+            subtitle = "Import or select a manuscript in Books to check spelling, spacing, and book typography.",
             onAction = onGoToStudio
         )
         return
@@ -74,95 +80,117 @@ fun ProofreadScreen(
     } else {
         analysis.issues.filter { it.category == state.selectedIssueCategory }
     }
+    var showStats by rememberSaveable { mutableStateOf(false) }
+
+    val activeCategories = IssueCategory.entries.filter { cat ->
+        (analysis.categoryCounts[cat] ?: 0) > 0 || state.selectedIssueCategory == cat
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Manuscript Analysis & Readability Card
-        item {
-            Card(
+        // Compact Summary + Collapsible Readability Details
+        item(key = "summary_header") {
+            Surface(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 1.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Manuscript Analysis", style = MaterialTheme.typography.titleLarge)
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "${analysis.wordCount} words · ${analysis.sentenceCount} sentences · ~${analysis.estimatedReadingMinutes} min read",
+                                text = if (analysis.issues.isEmpty()) {
+                                    "Score ${analysis.readinessScore}% · Clean"
+                                } else {
+                                    "${analysis.issues.size} issues · ${analysis.readinessScore}% ready"
+                                },
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "${analysis.wordCount} words · ~${analysis.estimatedReadingMinutes} min read",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (analysis.readinessScore >= 85) {
-                                MaterialTheme.colorScheme.tertiaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
+                        if (filteredIssues.isNotEmpty()) {
+                            Button(
+                                onClick = { onFixAll(state.selectedIssueCategory) },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (state.selectedIssueCategory == null) "Fix All" else "Fix ${filteredIssues.size}")
                             }
-                        ) {
-                            Text(
-                                text = "Score ${analysis.readinessScore}%",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (analysis.readinessScore >= 85) {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            )
                         }
                     }
 
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showStats = !showStats }
+                            .padding(horizontal = 18.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AnalysisChip(
-                            label = "Readability",
-                            value = String.format(Locale.US, "%.0f/100", analysis.fleschReadingEase),
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = "Manuscript stats & notes",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        AnalysisChip(
-                            label = "Grade Level",
-                            value = String.format(Locale.US, "Gr. %.1f", analysis.gradeLevel),
-                            modifier = Modifier.weight(1f)
-                        )
-                        AnalysisChip(
-                            label = "Avg Sentence",
-                            value = String.format(Locale.US, "%.1f w", analysis.averageSentenceWords),
-                            modifier = Modifier.weight(1f)
+                        Icon(
+                            imageVector = if (showStats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (showStats) "Hide stats" else "Show stats",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
-                    if (analysis.styleNotes.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AnimatedVisibility(visible = showStats) {
+                        Column(
+                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StatPill(
+                                    label = "Readability",
+                                    value = String.format(Locale.US, "%.0f/100", analysis.fleschReadingEase),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatPill(
+                                    label = "Grade",
+                                    value = String.format(Locale.US, "%.1f", analysis.gradeLevel),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatPill(
+                                    label = "Avg Sentence",
+                                    value = String.format(Locale.US, "%.1f w", analysis.averageSentenceWords),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             analysis.styleNotes.forEach { note ->
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = note,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "• $note",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -170,31 +198,9 @@ fun ProofreadScreen(
             }
         }
 
-        // One-tap Fix All + Category Filters
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (analysis.issues.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { onFixAll(state.selectedIssueCategory) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            val label = if (state.selectedIssueCategory == null) {
-                                "Fix All ${analysis.issues.size} Errors"
-                            } else {
-                                "Fix ${filteredIssues.size} ${state.selectedIssueCategory.label}"
-                            }
-                            Text(label)
-                        }
-                    }
-                }
-
+        // Category Filter Strip (only non-empty categories)
+        if (activeCategories.isNotEmpty()) {
+            item(key = "category_filters") {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -204,7 +210,7 @@ fun ProofreadScreen(
                         onClick = { onSelectCategory(null) },
                         label = { Text("All (${analysis.issues.size})") }
                     )
-                    IssueCategory.entries.forEach { cat ->
+                    activeCategories.forEach { cat ->
                         val count = analysis.categoryCounts[cat] ?: 0
                         FilterChip(
                             selected = state.selectedIssueCategory == cat,
@@ -216,52 +222,47 @@ fun ProofreadScreen(
             }
         }
 
-        // Issue List or Clean State
+        // Issue Cards or Clean State
         if (filteredIssues.isEmpty()) {
-            item {
-                Card(
+            item(key = "clean_state") {
+                Surface(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f))
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(40.dp),
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                         Text(
-                            text = if (analysis.issues.isEmpty()) {
-                                "Manuscript Proofread & Clean!"
-                            } else {
-                                "No Issues in This Category"
-                            },
-                            style = MaterialTheme.typography.titleLarge
+                            text = if (analysis.issues.isEmpty()) "All Clear" else "No Issues Here",
+                            style = MaterialTheme.typography.headlineSmall
                         )
                         Text(
                             text = if (analysis.issues.isEmpty()) {
-                                "Fixed ${project.fixedIssueCount} typographical & formatting errors so far. Ready for Kindle, KDP, or print export."
+                                "${project.fixedIssueCount} fixes applied. Ready for Kindle or print export."
                             } else {
-                                "Switch back to All to inspect remaining suggestions."
+                                "Switch back to All to review remaining suggestions."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                         if (analysis.issues.isEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Button(
                                 onClick = onGoToPreview,
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Preview & Export Book")
+                                Text("Continue to Export")
                             }
                         }
                     }
@@ -280,7 +281,7 @@ fun ProofreadScreen(
 }
 
 @Composable
-private fun AnalysisChip(
+private fun StatPill(
     label: String,
     value: String,
     modifier: Modifier = Modifier
@@ -288,7 +289,7 @@ private fun AnalysisChip(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
@@ -309,48 +310,40 @@ private fun ProofreadIssueCard(
     val errorColor = MaterialTheme.colorScheme.error
     val fixColor = MaterialTheme.colorScheme.tertiary
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = issue.category.label,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
                 Text(
                     text = "${issue.chapterTitle} · ¶${issue.blockIndex + 1}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Text(
+                    text = issue.category.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
-            Text(
-                text = issue.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            // Context diff preview
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 val snippet = buildAnnotatedString {
                     if (issue.contextBefore.isNotEmpty()) {
@@ -384,36 +377,36 @@ private fun ProofreadIssueCard(
                     text = snippet,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
 
-            Text(
-                text = issue.explanation,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onIgnore) {
-                    Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(
+                    text = issue.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 10.dp)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onIgnore) {
+                        Text("Ignore")
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Ignore")
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Button(
-                    onClick = onApplyFix,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Apply Fix")
+                    FilledTonalButton(
+                        onClick = onApplyFix,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text("Fix")
+                    }
                 }
             }
         }
@@ -429,7 +422,7 @@ fun EmptyManuscriptPlaceholder(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(28.dp),
+            .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -439,18 +432,19 @@ fun EmptyManuscriptPlaceholder(
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                 contentDescription = null,
-                modifier = Modifier.size(54.dp),
+                modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(
-                subtitle,
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
             OutlinedButton(onClick = onAction, shape = RoundedCornerShape(12.dp)) {
-                Text("Go to Studio")
+                Text("Go to Books")
             }
         }
     }
