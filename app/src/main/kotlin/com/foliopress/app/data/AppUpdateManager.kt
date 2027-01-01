@@ -135,6 +135,14 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.7.2",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned the app icon to the pure monochrome obsidian Typeset Manuscript and Bookmark mark matching the Modern Crisp Reader UI",
+                    "Updated adaptive foreground, background, Android 13+ themed monochrome vector, and legacy launcher density icons"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.7.0",
                 date = "2027-01-02",
                 highlights = listOf(
