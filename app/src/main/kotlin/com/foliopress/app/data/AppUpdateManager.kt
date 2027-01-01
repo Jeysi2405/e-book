@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.8.0",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Replaced the bare settings sheet with a dedicated full-screen Settings experience using grouped monochrome cards",
+                    "Added live System, Light, and Dark appearance switching with automatic status bar contrast updates",
+                    "Added persisted defaults for format preset, auto-proofread on import, author and publisher info, print margin guides, and Kindle paper theme",
+                    "Added storage overview with one-tap temporary cache clearing and preference reset",
+                    "Moved release history into a clean What's New sheet with expandable older releases and added update status indicators"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.7.2",
                 date = "2027-01-02",
                 highlights = listOf(

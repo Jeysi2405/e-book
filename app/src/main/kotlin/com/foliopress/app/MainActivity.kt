@@ -1,24 +1,30 @@
 package com.foliopress.app
 
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.foliopress.app.data.AppUpdateManager
+import com.foliopress.app.domain.AppThemeMode
 import com.foliopress.app.domain.ExportedArtifact
 import com.foliopress.app.ui.EditorFormatScreen
 import com.foliopress.app.ui.FolioViewModel
@@ -85,7 +95,7 @@ import com.foliopress.app.ui.ModernHairline
 import com.foliopress.app.ui.ModernPillShape
 import com.foliopress.app.ui.PreviewExportScreen
 import com.foliopress.app.ui.ProofreadScreen
-import com.foliopress.app.ui.SettingsAndUpdatesSheet
+import com.foliopress.app.ui.SettingsScreen
 import com.foliopress.app.ui.StudioScreen
 import com.foliopress.app.ui.theme.FolioPressTheme
 
@@ -101,7 +111,31 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            FolioPressTheme {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (state.appSettings.themeMode) {
+                AppThemeMode.SYSTEM -> systemDark
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            DisposableEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    }
+                )
+                onDispose {}
+            }
+
+            FolioPressTheme(darkTheme = darkTheme) {
                 FolioPressApp(viewModel = viewModel)
             }
         }
@@ -182,10 +216,15 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = {
+                if (!state.showSettingsSheet) {
+                    SnackbarHost(snackbarHostState)
+                }
+            },
         topBar = {
             val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
             val titleSize = lerp(27.sp, 19.sp, collapsedFraction)
@@ -254,7 +293,19 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                             }
                         }
                         IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Settings and updates")
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                                if (state.availableUpdate != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 2.dp, y = (-2).dp)
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.onBackground)
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -384,6 +435,8 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                         onOpenExportSheet = { viewModel.setExportSheetVisible(true) },
                         onDismissExportSheet = { viewModel.setExportSheetVisible(false) },
                         onExport = viewModel::exportAs,
+                        onToggleMarginGuides = viewModel::setDefaultShowMarginGuides,
+                        onSelectKindlePaper = viewModel::setDefaultKindlePaper,
                         onSaveExport = { artifact ->
                             pendingSaveArtifact = artifact
                             saveDocLauncher.launch(artifact.fileName)
@@ -470,10 +523,29 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
         )
     }
 
-    if (state.showSettingsSheet) {
-        SettingsAndUpdatesSheet(
+    AnimatedVisibility(
+        visible = state.showSettingsSheet,
+        enter = slideInVertically(
+            animationSpec = tween(220),
+            initialOffsetY = { it / 14 }
+        ) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(
+            animationSpec = tween(170),
+            targetOffsetY = { it / 14 }
+        ) + fadeOut(animationSpec = tween(150))
+    ) {
+        SettingsScreen(
             state = state,
-            onDismiss = { viewModel.setSettingsSheetVisible(false) },
+            snackbarHostState = snackbarHostState,
+            onClose = { viewModel.setSettingsSheetVisible(false) },
+            onSelectThemeMode = viewModel::setThemeMode,
+            onSelectDefaultPreset = viewModel::setImportPreset,
+            onToggleAutoFixOnImport = viewModel::setAutoFixOnImport,
+            onSaveAuthorPublisherDefaults = viewModel::setAuthorPublisherDefaults,
+            onToggleDefaultMarginGuides = viewModel::setDefaultShowMarginGuides,
+            onSelectDefaultKindlePaper = viewModel::setDefaultKindlePaper,
+            onClearCache = viewModel::clearTemporaryCache,
+            onResetPreferences = viewModel::resetPreferencesToDefaults,
             onCheckUpdates = viewModel::checkForUpdates,
             onDownloadUpdate = viewModel::downloadAvailableUpdate,
             onInstallUpdate = { apk ->
@@ -482,7 +554,16 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 } catch (_: Exception) {
                     viewModel.showError("Could not launch installer for update package.")
                 }
+            },
+            onOpenGitHubReleases = {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, AppUpdateManager.RELEASES_PAGE_URL.toUri())
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    viewModel.showError("No browser app found to open GitHub Releases.")
+                }
             }
         )
+    }
     }
 }

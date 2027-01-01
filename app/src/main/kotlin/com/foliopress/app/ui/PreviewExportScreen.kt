@@ -93,6 +93,7 @@ import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.domain.BookTextAlignment
 import com.foliopress.app.domain.ExportFormat
 import com.foliopress.app.domain.ExportedArtifact
+import com.foliopress.app.domain.KindlePaperTheme
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.engine.BookPaginationEngine
 import com.foliopress.app.engine.PrintPdfExportEngine
@@ -124,6 +125,8 @@ fun PreviewExportScreen(
     onOpenExportSheet: () -> Unit,
     onDismissExportSheet: () -> Unit,
     onExport: (ExportFormat) -> Unit,
+    onToggleMarginGuides: (Boolean) -> Unit,
+    onSelectKindlePaper: (KindlePaperTheme) -> Unit,
     onSaveExport: (ExportedArtifact) -> Unit,
     onShareExport: (ExportedArtifact) -> Unit,
     onOpenExport: (ExportedArtifact) -> Unit,
@@ -140,14 +143,17 @@ fun PreviewExportScreen(
     }
 
     var previewModeIdx by rememberSaveable { mutableIntStateOf(0) }
-    var showMarginGuides by rememberSaveable { mutableStateOf(true) }
-    var kindleThemeIdx by rememberSaveable { mutableIntStateOf(0) }
+    val showMarginGuides = state.appSettings.defaultShowMarginGuides
+    val kindleTheme = when (state.appSettings.defaultKindlePaper) {
+        KindlePaperTheme.PAPERWHITE -> KindleTheme.PAPERWHITE
+        KindlePaperTheme.SEPIA -> KindleTheme.SEPIA
+        KindlePaperTheme.NIGHT -> KindleTheme.NIGHT
+    }
     var kindleChapterIdx by rememberSaveable(project.id) { mutableIntStateOf(0) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
     var fullscreenInspect by remember { mutableStateOf(false) }
 
     val previewMode = PreviewMode.entries.getOrElse(previewModeIdx) { PreviewMode.PRINT_PAGE }
-    val kindleTheme = KindleTheme.entries.getOrElse(kindleThemeIdx) { KindleTheme.PAPERWHITE }
     val recommendedFormat = project.formatSettings.preset.recommendedExport
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { state.pages.size.coerceAtLeast(1) })
@@ -175,7 +181,7 @@ fun PreviewExportScreen(
             onSelect = { previewModeIdx = it },
             trailing = {
                 if (previewMode == PreviewMode.PRINT_PAGE) {
-                    IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
+                    IconButton(onClick = { onToggleMarginGuides(!showMarginGuides) }) {
                         Icon(
                             imageVector = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
                             contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides",
@@ -184,13 +190,18 @@ fun PreviewExportScreen(
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        KindleTheme.entries.forEachIndexed { idx, t ->
+                        KindlePaperTheme.entries.forEach { paper ->
+                            val t = when (paper) {
+                                KindlePaperTheme.PAPERWHITE -> KindleTheme.PAPERWHITE
+                                KindlePaperTheme.SEPIA -> KindleTheme.SEPIA
+                                KindlePaperTheme.NIGHT -> KindleTheme.NIGHT
+                            }
                             val selected = kindleTheme == t
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .clickable { kindleThemeIdx = idx }
+                                    .clickable { onSelectKindlePaper(paper) }
                                     .semantics { contentDescription = "${t.label} theme" },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -504,7 +515,7 @@ fun PreviewExportScreen(
                             text = "Page ${modalPagerState.currentPage + 1} of ${state.pages.size}",
                             style = MaterialTheme.typography.titleSmall
                         )
-                        IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
+                        IconButton(onClick = { onToggleMarginGuides(!showMarginGuides) }) {
                             Icon(
                                 imageVector = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
                                 contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides"

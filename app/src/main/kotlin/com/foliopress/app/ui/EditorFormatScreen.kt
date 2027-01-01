@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +92,7 @@ import com.foliopress.app.domain.FormatSettings
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
+import com.foliopress.app.ui.theme.LocalIsDarkTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -1131,7 +1131,7 @@ private fun SlidingAlignmentSelector(
 ) {
     val entries = BookTextAlignment.entries
     val selectedIndex = entries.indexOf(selected).coerceAtLeast(0)
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val thumbColor = if (isDark) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {

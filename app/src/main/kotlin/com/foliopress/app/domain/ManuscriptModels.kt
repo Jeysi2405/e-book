@@ -443,3 +443,32 @@ data class ExportedArtifact(
     val fileSizeBytes: Long,
     val pageCountEstimate: Int
 )
+
+enum class AppThemeMode(val label: String, val subtitle: String) {
+    SYSTEM("System", "Matches your device appearance"),
+    LIGHT("Light", "Crisp white monochrome surfaces"),
+    DARK("Dark", "Deep obsidian dark surfaces")
+}
+
+enum class KindlePaperTheme(val label: String) {
+    PAPERWHITE("Paperwhite"),
+    SEPIA("Sepia"),
+    NIGHT("Night")
+}
+
+data class AppSettingsSnapshot(
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val defaultImportPreset: PublishingPreset = PublishingPreset.KDP_PRINT_6X9,
+    val autoFixOnImport: Boolean = true,
+    val defaultShowMarginGuides: Boolean = true,
+    val defaultKindlePaper: KindlePaperTheme = KindlePaperTheme.PAPERWHITE,
+    val defaultAuthorName: String = "",
+    val defaultPublisher: String = ""
+)
+
+data class StorageStats(
+    val manuscriptCount: Int = 0,
+    val manuscriptBytes: Long = 0L,
+    val cacheFileCount: Int = 0,
+    val cacheBytes: Long = 0L
+)

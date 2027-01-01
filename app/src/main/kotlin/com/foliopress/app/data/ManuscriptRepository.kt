@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import com.foliopress.app.domain.ExportFormat
 import com.foliopress.app.domain.ExportedArtifact
 import com.foliopress.app.domain.ManuscriptProject
+import com.foliopress.app.domain.StorageStats
 import com.foliopress.app.engine.DocxExportEngine
 import com.foliopress.app.engine.EpubExportEngine
 import com.foliopress.app.engine.ManuscriptAnalyzer
@@ -30,6 +31,9 @@ class ManuscriptRepository(private val context: Context) {
     private val exportsDir: File
         get() = File(context.cacheDir, "exports").apply { mkdirs() }
 
+    private val updatesCacheDir: File
+        get() = File(context.cacheDir, "updates")
+
     suspend fun loadProjects(): List<ManuscriptProject> = withContext(Dispatchers.IO) {
         readProjectsFromDirectory(manuscriptsDir).first
     }
@@ -41,6 +45,14 @@ class ManuscriptRepository(private val context: Context) {
     suspend fun deleteProject(projectId: String) = withContext(Dispatchers.IO) {
         File(manuscriptsDir, "$projectId.json").delete()
         File(manuscriptsDir, "$projectId.json.tmp").delete()
+    }
+
+    suspend fun getStorageStats(): StorageStats = withContext(Dispatchers.IO) {
+        computeStorageStats(manuscriptsDir, listOf(exportsDir, updatesCacheDir))
+    }
+
+    suspend fun clearTemporaryCache(): Long = withContext(Dispatchers.IO) {
+        clearDirectories(listOf(exportsDir, updatesCacheDir))
     }
 
     suspend fun exportManuscript(
@@ -176,6 +188,52 @@ class ManuscriptRepository(private val context: Context) {
         internal fun sanitizeFileName(raw: String): String {
             val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9]+"), "_").trim('_')
             return cleaned.take(42).ifBlank { "FolioPress_Book" }
+        }
+
+        internal fun computeStorageStats(manuscriptsDir: File, cacheDirs: List<File>): StorageStats {
+            val manuscriptFiles = manuscriptsDir.takeIf { it.exists() }
+                ?.listFiles { f -> f.isFile && f.extension == "json" }
+                .orEmpty()
+            var cacheCount = 0
+            var cacheBytes = 0L
+            cacheDirs.forEach { dir ->
+                if (dir.exists()) {
+                    dir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        cacheCount++
+                        cacheBytes += file.length()
+                    }
+                }
+            }
+            return StorageStats(
+                manuscriptCount = manuscriptFiles.size,
+                manuscriptBytes = manuscriptFiles.sumOf { it.length() },
+                cacheFileCount = cacheCount,
+                cacheBytes = cacheBytes
+            )
+        }
+
+        internal fun clearDirectories(dirs: List<File>): Long {
+            var freed = 0L
+            dirs.forEach { dir ->
+                if (dir.exists()) {
+                    dir.listFiles().orEmpty().forEach { child ->
+                        freed += deleteRecursivelyAndCountBytes(child)
+                    }
+                }
+            }
+            return freed
+        }
+
+        private fun deleteRecursivelyAndCountBytes(file: File): Long {
+            if (!file.exists()) return 0L
+            if (file.isDirectory) {
+                var sum = 0L
+                file.listFiles().orEmpty().forEach { sum += deleteRecursivelyAndCountBytes(it) }
+                file.delete()
+                return sum
+            }
+            val size = file.length()
+            return if (file.delete()) size else 0L
         }
     }
 }

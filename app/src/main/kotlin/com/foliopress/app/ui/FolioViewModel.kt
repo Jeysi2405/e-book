@@ -5,8 +5,11 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.foliopress.app.BuildConfig
+import com.foliopress.app.data.AppPreferences
 import com.foliopress.app.data.AppUpdateManager
 import com.foliopress.app.data.ManuscriptRepository
+import com.foliopress.app.domain.AppSettingsSnapshot
+import com.foliopress.app.domain.AppThemeMode
 import com.foliopress.app.domain.AppUpdateInfo
 import com.foliopress.app.domain.BlockType
 import com.foliopress.app.domain.BookMetadata
@@ -15,11 +18,13 @@ import com.foliopress.app.domain.ExportFormat
 import com.foliopress.app.domain.ExportedArtifact
 import com.foliopress.app.domain.FormatSettings
 import com.foliopress.app.domain.IssueCategory
+import com.foliopress.app.domain.KindlePaperTheme
 import com.foliopress.app.domain.ManuscriptAnalysis
 import com.foliopress.app.domain.ManuscriptChapter
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.domain.ProofreadIssue
 import com.foliopress.app.domain.PublishingPreset
+import com.foliopress.app.domain.StorageStats
 import com.foliopress.app.engine.BookPaginationEngine
 import com.foliopress.app.engine.DocumentImportEngine
 import com.foliopress.app.engine.ManuscriptAnalyzer
@@ -71,7 +76,9 @@ data class FolioUiState(
     val isCheckingUpdate: Boolean = false,
     val updateStatusMessage: String? = null,
     val downloadProgress: Float? = null,
-    val downloadedUpdateFile: File? = null
+    val downloadedUpdateFile: File? = null,
+    val appSettings: AppSettingsSnapshot = AppSettingsSnapshot(),
+    val storageStats: StorageStats = StorageStats()
 )
 
 class FolioViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,8 +86,16 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ManuscriptRepository(application)
     private val importEngine = DocumentImportEngine(application)
     private val updateManager = AppUpdateManager(application)
+    private val appPrefs = AppPreferences(application)
 
-    private val _uiState = MutableStateFlow(FolioUiState())
+    private val initialSettings = appPrefs.load()
+    private val _uiState = MutableStateFlow(
+        FolioUiState(
+            selectedImportPreset = initialSettings.defaultImportPreset,
+            autoFixOnImport = initialSettings.autoFixOnImport,
+            appSettings = initialSettings
+        )
+    )
     val uiState: StateFlow<FolioUiState> = _uiState.asStateFlow()
 
     private val mutationMutex = Mutex()
@@ -98,6 +113,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             mutationMutex.withLock {
                 val saved = repository.loadProjects()
+                val storage = repository.getStorageStats()
                 if (saved.isNotEmpty()) {
                     val first = saved.first()
                     val (analysis, pages) = computeDerived(first)
@@ -107,9 +123,12 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                             activeProject = first,
                             analysis = analysis,
                             pages = pages,
-                            selectedChapterIndex = 0
+                            selectedChapterIndex = 0,
+                            storageStats = storage
                         )
                     }
+                } else {
+                    _uiState.update { it.copy(storageStats = storage) }
                 }
             }
         }
@@ -120,11 +139,95 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setImportPreset(preset: PublishingPreset) {
-        _uiState.update { it.copy(selectedImportPreset = preset) }
+        updateAppSettings { it.copy(defaultImportPreset = preset) }
     }
 
     fun setAutoFixOnImport(enabled: Boolean) {
-        _uiState.update { it.copy(autoFixOnImport = enabled) }
+        updateAppSettings { it.copy(autoFixOnImport = enabled) }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        updateAppSettings { it.copy(themeMode = mode) }
+    }
+
+    fun setDefaultShowMarginGuides(enabled: Boolean) {
+        updateAppSettings { it.copy(defaultShowMarginGuides = enabled) }
+    }
+
+    fun setDefaultKindlePaper(paper: KindlePaperTheme) {
+        updateAppSettings { it.copy(defaultKindlePaper = paper) }
+    }
+
+    fun setAuthorPublisherDefaults(author: String, publisher: String) {
+        updateAppSettings(banner = "Defaults saved") {
+            it.copy(
+                defaultAuthorName = author.trim(),
+                defaultPublisher = publisher.trim()
+            )
+        }
+    }
+
+    fun resetPreferencesToDefaults() {
+        val defaults = AppSettingsSnapshot()
+        appPrefs.save(defaults)
+        _uiState.update {
+            it.copy(
+                appSettings = defaults,
+                selectedImportPreset = defaults.defaultImportPreset,
+                autoFixOnImport = defaults.autoFixOnImport,
+                statusBanner = "Preferences reset to defaults"
+            )
+        }
+    }
+
+    fun clearTemporaryCache() {
+        viewModelScope.launch {
+            val freedBytes = repository.clearTemporaryCache()
+            val stats = repository.getStorageStats()
+            _uiState.update {
+                it.copy(
+                    storageStats = stats,
+                    lastExport = null,
+                    downloadedUpdateFile = null,
+                    downloadProgress = null,
+                    statusBanner = if (freedBytes > 0L) {
+                        "Cleared ${formatStorageBannerBytes(freedBytes)} of cached files."
+                    } else {
+                        "Cache is already empty."
+                    }
+                )
+            }
+        }
+    }
+
+    private fun updateAppSettings(
+        banner: String? = null,
+        transform: (AppSettingsSnapshot) -> AppSettingsSnapshot
+    ) {
+        val updated = transform(_uiState.value.appSettings)
+        appPrefs.save(updated)
+        _uiState.update {
+            it.copy(
+                appSettings = updated,
+                selectedImportPreset = updated.defaultImportPreset,
+                autoFixOnImport = updated.autoFixOnImport,
+                statusBanner = banner ?: it.statusBanner
+            )
+        }
+    }
+
+    private fun refreshStorageStats() {
+        viewModelScope.launch {
+            val stats = repository.getStorageStats()
+            _uiState.update { it.copy(storageStats = stats) }
+        }
+    }
+
+    private fun formatStorageBannerBytes(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return String.format(java.util.Locale.US, "%.1f KB", kb)
+        return String.format(java.util.Locale.US, "%.2f MB", kb / 1024.0)
     }
 
     fun selectIssueCategory(category: IssueCategory?) {
@@ -159,9 +262,13 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSettingsSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(showSettingsSheet = visible) }
+        if (visible) {
+            refreshStorageStats()
+        }
     }
 
     fun importDocumentUri(uri: Uri) {
+        val currentSettings = _uiState.value.appSettings
         val preset = _uiState.value.selectedImportPreset
         val autoFix = _uiState.value.autoFixOnImport
 
@@ -178,7 +285,8 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val result = importEngine.importFromUri(uri, preset)
                 result.fold(
-                    onSuccess = { imported ->
+                    onSuccess = { rawImported ->
+                        val imported = applyMetadataDefaults(rawImported, currentSettings)
                         val (finalProject, fixedCount) = withContext(Dispatchers.Default) {
                             if (autoFix) {
                                 ProofreadingEngine.fixAllIssues(imported)
@@ -190,6 +298,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                         redoStack.clear()
                         repository.saveProject(finalProject)
                         val refreshedList = repository.loadProjects()
+                        val storage = repository.getStorageStats()
                         val (analysis, pages) = computeDerived(finalProject)
                         val banner = if (autoFix && fixedCount > 0) {
                             "Imported & fixed $fixedCount issues for ${preset.shortLabel}."
@@ -209,6 +318,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                                 canUndo = false,
                                 canRedo = false,
                                 lastExport = null,
+                                storageStats = storage,
                                 activeTab = if (autoFix && analysis.issues.isEmpty()) MainTab.PREVIEW else MainTab.PROOFREAD,
                                 statusBanner = banner
                             )
@@ -304,6 +414,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
             mutationMutex.withLock {
                 repository.deleteProject(projectId)
                 val remaining = repository.loadProjects()
+                val storage = repository.getStorageStats()
                 val currentActive = _uiState.value.activeProject
                 val wasActive = currentActive?.id == projectId
                 val nextActive = if (wasActive) remaining.firstOrNull() else currentActive
@@ -326,6 +437,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                         canUndo = undoStack.isNotEmpty(),
                         canRedo = redoStack.isNotEmpty(),
                         lastExport = null,
+                        storageStats = storage,
                         statusBanner = "Deleted manuscript"
                     )
                 }
@@ -687,12 +799,14 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
             val result = repository.exportManuscript(project, format)
             result.fold(
                 onSuccess = { artifact ->
+                    val storage = repository.getStorageStats()
                     _uiState.update {
                         it.copy(
                             isBusy = false,
                             busyMessage = "",
                             lastExport = artifact,
                             showExportSheet = false,
+                            storageStats = storage,
                             statusBanner = "Ready: ${artifact.fileName}"
                         )
                     }
@@ -845,6 +959,38 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                 statusBanner = banner ?: it.statusBanner
             )
         }
+    }
+
+    private fun applyMetadataDefaults(
+        project: ManuscriptProject,
+        settings: AppSettingsSnapshot
+    ): ManuscriptProject {
+        val currentMeta = project.metadata
+        val resolvedAuthor = if (
+            settings.defaultAuthorName.isNotBlank() &&
+            (currentMeta.author.isBlank() || currentMeta.author.equals("Author Name", ignoreCase = true))
+        ) {
+            settings.defaultAuthorName
+        } else {
+            currentMeta.author
+        }
+        val resolvedPublisher = if (
+            settings.defaultPublisher.isNotBlank() &&
+            (currentMeta.publisher.isBlank() || currentMeta.publisher.equals("Independent Press", ignoreCase = true))
+        ) {
+            settings.defaultPublisher
+        } else {
+            currentMeta.publisher
+        }
+        if (resolvedAuthor == currentMeta.author && resolvedPublisher == currentMeta.publisher) {
+            return project
+        }
+        return project.copy(
+            metadata = currentMeta.copy(
+                author = resolvedAuthor,
+                publisher = resolvedPublisher
+            )
+        )
     }
 
     private suspend fun computeDerived(

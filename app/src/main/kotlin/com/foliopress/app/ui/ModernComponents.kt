@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
+import com.foliopress.app.ui.theme.LocalIsDarkTheme
 
 val ModernPillShape = CircleShape
 val ModernCardShape = RoundedCornerShape(16.dp)
@@ -92,7 +92,7 @@ fun ModernSlidingSegmentedBar(
     trailing: @Composable (RowScope.() -> Unit)? = null
 ) {
     val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val thumbColor = if (isDark) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
@@ -238,7 +238,7 @@ fun TypographicBookCover(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val coverBg = if (isDark) Color(0xFF222228) else Color(0xFF17171B)
     val coverBorder = if (isDark) Color(0xFF3A3A44) else Color(0xFF2B2B32)
     val coverText = Color(0xFFF5F5F7)
