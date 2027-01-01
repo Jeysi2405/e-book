@@ -649,9 +649,16 @@ object DocumentStructureParser {
 
     private fun newSafeDocumentBuilder() = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
-        runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-        runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        fun trySetFeature(name: String, enabled: Boolean) {
+            try {
+                setFeature(name, enabled)
+            } catch (_: Exception) {
+                // Feature may not be supported on all XML parsers
+            }
+        }
+        trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        trySetFeature("http://xml.org/sax/features/external-general-entities", false)
+        trySetFeature("http://xml.org/sax/features/external-parameter-entities", false)
     }.newDocumentBuilder()
 
     private fun localName(el: Element): String =

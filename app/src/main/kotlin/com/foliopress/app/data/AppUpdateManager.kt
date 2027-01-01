@@ -135,6 +135,16 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.0.2",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Updated Gradle, Android Gradle Plugin, Kotlin, Compose BOM, and AndroidX libraries",
+                    "Migrated layout sliders to Material 3 SliderState and fixed all Kotlin compiler warnings",
+                    "Fixed locale-dependent formatting in manuscript margin analysis notes",
+                    "Removed unused BouncyCastle TLS module and cleaned up obsolete mipmap qualifier"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.0.0",
                 date = "2027-01-02",
                 highlights = listOf(

@@ -16,14 +16,18 @@ val keystoreProps = Properties().apply {
 
 android {
   namespace = "com.foliopress.app"
-  compileSdk = 37
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 2
+    }
+  }
 
   defaultConfig {
     applicationId = "com.foliopress.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = 2
+    versionName = "1.0.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -102,7 +106,10 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
 
   // PDF text extraction
-  implementation(libs.pdfbox.android)
+  implementation(libs.pdfbox.android) {
+    // Exclude unused X.509/CMS TLS classes that trigger TrustAllX509TrustManager lint warnings
+    exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
+  }
 
   // Compose UI
   implementation(libs.androidx.compose.ui)

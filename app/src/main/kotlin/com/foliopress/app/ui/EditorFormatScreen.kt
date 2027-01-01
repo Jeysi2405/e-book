@@ -45,11 +45,13 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -801,6 +803,18 @@ private fun LabeledSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit
 ) {
+    val clampedValue = value.coerceIn(range.start, range.endInclusive)
+    val sliderState = rememberSliderState(
+        value = clampedValue,
+        steps = 0,
+        trackRange = range
+    )
+    LaunchedEffect(clampedValue) {
+        if (!sliderState.isDragging && sliderState.value != clampedValue) {
+            sliderState.value = clampedValue
+        }
+    }
+
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -814,9 +828,11 @@ private fun LabeledSlider(
             )
         }
         Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range
+            state = sliderState,
+            onValueChange = { newValue ->
+                sliderState.value = newValue
+                onChange(newValue)
+            }
         )
     }
 }

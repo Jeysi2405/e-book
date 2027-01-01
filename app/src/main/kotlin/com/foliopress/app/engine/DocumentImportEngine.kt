@@ -127,7 +127,7 @@ class DocumentImportEngine(private val context: Context) {
             ?: throw IllegalStateException("Could not open selected document.")
 
     private fun resolveFileName(uri: Uri): String {
-        runCatching {
+        try {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { cursor ->
                     if (cursor.moveToFirst()) {
@@ -138,6 +138,8 @@ class DocumentImportEngine(private val context: Context) {
                         }
                     }
                 }
+        } catch (_: Exception) {
+            // Fall back to URI path segment
         }
         return uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "Imported_Manuscript.docx"
     }

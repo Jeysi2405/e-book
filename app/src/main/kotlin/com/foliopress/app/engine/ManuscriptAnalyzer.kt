@@ -5,6 +5,7 @@ import com.foliopress.app.domain.IssueCategory
 import com.foliopress.app.domain.IssueSeverity
 import com.foliopress.app.domain.ManuscriptAnalysis
 import com.foliopress.app.domain.ManuscriptProject
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -145,9 +146,9 @@ object ManuscriptAnalyzer {
             else -> 0.75f
         }
         if (cfg.marginInnerInches < recommendedGutter) {
-            notes.add("Increase inner gutter margin to at least ${String.format("%.2f", recommendedGutter)}\" for KDP binding.")
+            notes.add("Increase inner gutter margin to at least ${String.format(Locale.US, "%.2f", recommendedGutter)}\" for KDP binding.")
         } else {
-            notes.add("Margins (${String.format("%.2f", cfg.marginInnerInches)}\" inner / ${String.format("%.2f", cfg.marginOuterInches)}\" outer) meet KDP print guidelines.")
+            notes.add("Margins (${String.format(Locale.US, "%.2f", cfg.marginInnerInches)}\" inner / ${String.format(Locale.US, "%.2f", cfg.marginOuterInches)}\" outer) meet KDP print guidelines.")
         }
 
         if (project.metadata.author.isBlank() || project.metadata.author == "Author Name") {

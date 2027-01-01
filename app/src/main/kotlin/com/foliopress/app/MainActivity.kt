@@ -282,15 +282,19 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                         saveDocLauncher.launch(artifact.fileName)
                     },
                     onShareExport = { artifact ->
-                        runCatching {
+                        try {
                             context.startActivity(
                                 Intent.createChooser(viewModel.createShareIntent(artifact), "Share ${artifact.fileName}")
                             )
+                        } catch (_: Exception) {
+                            // Ignore if no compatible share handler is available
                         }
                     },
                     onOpenExport = { artifact ->
-                        runCatching {
+                        try {
                             context.startActivity(viewModel.createViewIntent(artifact))
+                        } catch (_: Exception) {
+                            // Ignore if no compatible viewer app is installed
                         }
                     },
                     onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) }
@@ -341,7 +345,11 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
             onCheckUpdates = viewModel::checkForUpdates,
             onDownloadUpdate = viewModel::downloadAvailableUpdate,
             onInstallUpdate = { apk ->
-                runCatching { context.startActivity(viewModel.createInstallUpdateIntent(apk)) }
+                try {
+                    context.startActivity(viewModel.createInstallUpdateIntent(apk))
+                } catch (_: Exception) {
+                    // Ignore if package installer cannot be launched
+                }
             }
         )
     }
