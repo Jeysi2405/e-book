@@ -25,16 +25,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.GridOn
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -88,6 +89,7 @@ import com.foliopress.app.domain.ExportedArtifact
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.engine.BookPaginationEngine
 import com.foliopress.app.engine.PrintPdfExportEngine
+import com.foliopress.app.ui.theme.GoogleSansFontFamily
 import java.util.Locale
 
 private enum class PreviewMode(val label: String) {
@@ -169,7 +171,7 @@ fun PreviewExportScreen(
                 if (previewMode == PreviewMode.PRINT_PAGE) {
                     IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
                         Icon(
-                            imageVector = Icons.Outlined.GridOn,
+                            imageVector = if (showMarginGuides) Icons.Filled.GridOn else Icons.Outlined.GridOn,
                             contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides",
                             tint = if (showMarginGuides) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -240,7 +242,7 @@ fun PreviewExportScreen(
                                 onClick = { pageIdx = (safePageIdx - 1).coerceAtLeast(0) },
                                 enabled = safePageIdx > 0
                             ) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Previous page")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
                             }
 
                             Box {
@@ -265,7 +267,7 @@ fun PreviewExportScreen(
                                         )
                                         if (jumpTargets.isNotEmpty()) {
                                             Icon(
-                                                imageVector = Icons.Outlined.KeyboardArrowDown,
+                                                imageVector = Icons.Filled.KeyboardArrowDown,
                                                 contentDescription = "Jump to section",
                                                 modifier = Modifier.size(14.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -293,7 +295,7 @@ fun PreviewExportScreen(
                                 onClick = { pageIdx = (safePageIdx + 1).coerceAtMost(state.pages.lastIndex) },
                                 enabled = safePageIdx < state.pages.lastIndex
                             ) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "Next page")
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page")
                             }
                         }
                     }
@@ -374,13 +376,13 @@ fun PreviewExportScreen(
                             }
                             Row {
                                 IconButton(onClick = { onSaveExport(artifact) }) {
-                                    Icon(Icons.Outlined.Download, contentDescription = "Save to device")
+                                    Icon(Icons.Filled.Download, contentDescription = "Save to device")
                                 }
                                 IconButton(onClick = { onShareExport(artifact) }) {
-                                    Icon(Icons.Outlined.Share, contentDescription = "Share export")
+                                    Icon(Icons.Filled.Share, contentDescription = "Share export")
                                 }
                                 IconButton(onClick = { onOpenExport(artifact) }) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open export")
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open export")
                                 }
                             }
                         }
@@ -431,7 +433,7 @@ fun PreviewExportScreen(
                                     modifier = Modifier.weight(1.2f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Save")
                                 }
@@ -456,19 +458,19 @@ fun PreviewExportScreen(
 
                 ExportFormatRow(
                     format = ExportFormat.EPUB,
-                    icon = Icons.Outlined.Book,
+                    icon = Icons.Filled.Book,
                     recommended = recommendedFormat == ExportFormat.EPUB,
                     onExport = { onExport(ExportFormat.EPUB) }
                 )
                 ExportFormatRow(
                     format = ExportFormat.PRINT_PDF,
-                    icon = Icons.Outlined.PictureAsPdf,
+                    icon = Icons.Filled.PictureAsPdf,
                     recommended = recommendedFormat == ExportFormat.PRINT_PDF,
                     onExport = { onExport(ExportFormat.PRINT_PDF) }
                 )
                 ExportFormatRow(
                     format = ExportFormat.FORMATTED_DOCX,
-                    icon = Icons.Outlined.Description,
+                    icon = Icons.Filled.Description,
                     recommended = recommendedFormat == ExportFormat.FORMATTED_DOCX,
                     onExport = { onExport(ExportFormat.FORMATTED_DOCX) }
                 )
@@ -557,7 +559,7 @@ private fun KindleReaderPreviewCard(
 
     val fontFamily = when (cfg.fontFamily) {
         BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-        BookFontFamily.MODERN_SANS -> FontFamily.SansSerif
+        BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
         BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
     }
     val textAlign = when (cfg.textAlignment) {
@@ -590,6 +592,7 @@ private fun KindleReaderPreviewCard(
                     ) {
                         Text(
                             text = project.metadata.title.uppercase(),
+                            fontFamily = GoogleSansFontFamily,
                             fontSize = 10.sp,
                             letterSpacing = 1.sp,
                             color = theme.muted,
@@ -695,11 +698,13 @@ private fun KindleReaderPreviewCard(
                         ) {
                             Text(
                                 text = "Ch ${safeChIdx + 1} of ${project.chapters.size}",
+                                fontFamily = GoogleSansFontFamily,
                                 fontSize = 10.sp,
                                 color = theme.muted
                             )
                             Text(
                                 text = "${theme.label} · Reflowable",
+                                fontFamily = GoogleSansFontFamily,
                                 fontSize = 10.sp,
                                 color = theme.muted
                             )
@@ -727,7 +732,7 @@ private fun KindleReaderPreviewCard(
                         onClick = { onSelectChapter((safeChIdx - 1).coerceAtLeast(0)) },
                         enabled = safeChIdx > 0
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Previous chapter")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous chapter")
                     }
                     Text(
                         text = chapter.title,
@@ -741,7 +746,7 @@ private fun KindleReaderPreviewCard(
                         onClick = { onSelectChapter((safeChIdx + 1).coerceAtMost(project.chapters.lastIndex)) },
                         enabled = safeChIdx < project.chapters.lastIndex
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "Next chapter")
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next chapter")
                     }
                 }
             }

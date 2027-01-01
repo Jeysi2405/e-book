@@ -18,13 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -174,7 +174,7 @@ private fun EmptyLibraryHero(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
                     tint = MaterialTheme.colorScheme.primary
@@ -197,7 +197,7 @@ private fun EmptyLibraryHero(
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
             ) {
-                Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Import Manuscript")
             }
@@ -312,7 +312,7 @@ private fun ActiveBookSpotlight(
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(vertical = 13.dp)
                 ) {
-                    Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Fix ${analysis.issues.size} Issues & Format")
                 }
@@ -324,7 +324,7 @@ private fun ActiveBookSpotlight(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
+                            imageVector = Icons.Filled.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.size(18.dp)
@@ -397,7 +397,7 @@ private fun LibraryBookRow(
         Box {
             IconButton(onClick = { menuExpanded = true }) {
                 Icon(
-                    imageVector = Icons.Outlined.MoreVert,
+                    imageVector = Icons.Filled.MoreVert,
                     contentDescription = "Book options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -408,7 +408,7 @@ private fun LibraryBookRow(
             ) {
                 DropdownMenuItem(
                     text = { Text("Book Info") },
-                    leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onBookInfo()
@@ -418,7 +418,7 @@ private fun LibraryBookRow(
                     text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                     leadingIcon = {
                         Icon(
-                            Icons.Outlined.DeleteOutline,
+                            Icons.Filled.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error
                         )

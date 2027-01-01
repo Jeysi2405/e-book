@@ -24,20 +24,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
-import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.FormatAlignJustify
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FormatAlignCenter
+import androidx.compose.material.icons.filled.FormatAlignJustify
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +81,7 @@ import com.foliopress.app.domain.ContentBlock
 import com.foliopress.app.domain.FormatSettings
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.domain.PublishingPreset
+import com.foliopress.app.ui.theme.GoogleSansFontFamily
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -142,10 +143,10 @@ fun EditorFormatScreen(
                 }
             }
             IconButton(onClick = onUndo, enabled = state.canUndo) {
-                Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
             }
             IconButton(onClick = onRedo, enabled = state.canRedo) {
-                Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo")
+                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
             }
         }
 
@@ -204,7 +205,7 @@ private fun ManuscriptTextEditor(
 
     val displayFont = when (project.formatSettings.fontFamily) {
         BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-        BookFontFamily.MODERN_SANS -> FontFamily.SansSerif
+        BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
         BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
     }
 
@@ -241,12 +242,12 @@ private fun ManuscriptTextEditor(
                         )
                     }
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        imageVector = Icons.Filled.KeyboardArrowDown,
                         contentDescription = "Switch chapters",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     IconButton(onClick = { editingChapterHeader = true }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit chapter heading")
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit chapter heading")
                     }
                 }
             }
@@ -322,7 +323,7 @@ private fun ManuscriptTextEditor(
                     modifier = Modifier.weight(1.2f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Paragraph")
                 }
@@ -394,18 +395,18 @@ private fun ManuscriptTextEditor(
                             }
                             if (idx > 0) {
                                 IconButton(onClick = { onMoveChapter(idx, -1) }) {
-                                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move chapter up")
+                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Move chapter up")
                                 }
                             }
                             if (idx < project.chapters.lastIndex) {
                                 IconButton(onClick = { onMoveChapter(idx, 1) }) {
-                                    Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move chapter down")
+                                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Move chapter down")
                                 }
                             }
                             if (project.chapters.size > 1) {
                                 IconButton(onClick = { pendingDeleteChapterIdx = idx }) {
                                     Icon(
-                                        Icons.Outlined.DeleteOutline,
+                                        Icons.Filled.Delete,
                                         contentDescription = "Delete chapter",
                                         tint = MaterialTheme.colorScheme.error
                                     )
@@ -424,7 +425,7 @@ private fun ManuscriptTextEditor(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Add Chapter")
                 }
@@ -564,7 +565,7 @@ private fun ManuscriptTextEditor(
                             editingBlockId = null
                         }
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Insert Below")
                     }
@@ -576,7 +577,7 @@ private fun ManuscriptTextEditor(
                             },
                             enabled = blockIdx > 0
                         ) {
-                            Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move block up")
+                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Move block up")
                         }
                         IconButton(
                             onClick = {
@@ -585,11 +586,11 @@ private fun ManuscriptTextEditor(
                             },
                             enabled = blockIdx in 0 until chapter.blocks.lastIndex
                         ) {
-                            Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move block down")
+                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Move block down")
                         }
                         IconButton(onClick = { pendingDeleteBlockId = blk.id }) {
                             Icon(
-                                Icons.Outlined.DeleteOutline,
+                                Icons.Filled.Delete,
                                 contentDescription = "Delete block",
                                 tint = MaterialTheme.colorScheme.error
                             )
@@ -830,7 +831,7 @@ private fun FormatAndLayoutControls(
                                         text = family.displayName,
                                         fontFamily = when (family) {
                                             BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-                                            BookFontFamily.MODERN_SANS -> FontFamily.SansSerif
+                                            BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
                                             BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
                                         }
                                     )
@@ -849,10 +850,10 @@ private fun FormatAndLayoutControls(
                             ) {
                                 Icon(
                                     imageVector = when (align) {
-                                        BookTextAlignment.JUSTIFIED -> Icons.Outlined.FormatAlignJustify
-                                        BookTextAlignment.LEFT -> Icons.AutoMirrored.Outlined.FormatAlignLeft
-                                        BookTextAlignment.CENTER -> Icons.Outlined.FormatAlignCenter
-                                        BookTextAlignment.RIGHT -> Icons.AutoMirrored.Outlined.FormatAlignRight
+                                        BookTextAlignment.JUSTIFIED -> Icons.Filled.FormatAlignJustify
+                                        BookTextAlignment.LEFT -> Icons.AutoMirrored.Filled.FormatAlignLeft
+                                        BookTextAlignment.CENTER -> Icons.Filled.FormatAlignCenter
+                                        BookTextAlignment.RIGHT -> Icons.AutoMirrored.Filled.FormatAlignRight
                                     },
                                     contentDescription = align.label,
                                     modifier = Modifier.size(18.dp)
@@ -1057,7 +1058,7 @@ private fun ExpandableSettingsSection(
                     )
                 }
                 Icon(
-                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                     contentDescription = if (expanded) "Collapse $title" else "Expand $title",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

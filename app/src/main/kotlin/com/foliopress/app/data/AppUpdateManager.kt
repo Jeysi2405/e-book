@@ -135,6 +135,14 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.3.2",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Changed app typography across all screens to Google Sans (Regular, Medium, SemiBold, Bold, Italic)",
+                    "Updated UI icons to Material Filled style with Regular-to-Filled states on navigation tabs and toggles"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.2.6",
                 date = "2027-01-02",
                 highlights = listOf(

@@ -17,9 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -136,7 +136,7 @@ fun ImportManuscriptSheet(
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(vertical = 14.dp)
                 ) {
-                    Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Choose File")
                 }
@@ -220,7 +220,7 @@ fun MetadataEditorSheet(
                             style = MaterialTheme.typography.titleSmall
                         )
                         Icon(
-                            imageVector = if (showPublishingDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            imageVector = if (showPublishingDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                             contentDescription = if (showPublishingDetails) "Collapse details" else "Expand details"
                         )
                     }

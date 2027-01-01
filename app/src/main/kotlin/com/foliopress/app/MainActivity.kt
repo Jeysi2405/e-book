@@ -23,12 +23,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -195,11 +199,11 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     actions = {
                         if (state.activeProject != null) {
                             IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
-                                Icon(Icons.Outlined.Info, contentDescription = "Book info")
+                                Icon(Icons.Filled.Info, contentDescription = "Book info")
                             }
                         }
                         IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "Settings and updates")
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings and updates")
                         }
                     }
                 )
@@ -213,7 +217,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = RoundedCornerShape(16.dp),
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("Import") }
                 )
             }
@@ -226,14 +230,15 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     tonalElevation = 0.dp
                 ) {
                     MainTab.entries.forEach { tab ->
+                        val selected = state.activeTab == tab
                         val icon = when (tab) {
-                            MainTab.STUDIO -> Icons.AutoMirrored.Outlined.MenuBook
-                            MainTab.PROOFREAD -> Icons.Outlined.Spellcheck
-                            MainTab.EDITOR -> Icons.Outlined.EditNote
-                            MainTab.PREVIEW -> Icons.Outlined.Book
+                            MainTab.STUDIO -> if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
+                            MainTab.PROOFREAD -> if (selected) Icons.Filled.Spellcheck else Icons.Outlined.Spellcheck
+                            MainTab.EDITOR -> if (selected) Icons.Filled.EditNote else Icons.Outlined.EditNote
+                            MainTab.PREVIEW -> if (selected) Icons.Filled.Book else Icons.Outlined.Book
                         }
                         NavigationBarItem(
-                            selected = state.activeTab == tab,
+                            selected = selected,
                             onClick = { viewModel.selectTab(tab) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
