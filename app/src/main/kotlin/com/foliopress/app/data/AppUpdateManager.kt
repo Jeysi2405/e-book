@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.7.0",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned the app into a Modern Crisp Reader with pure monochrome light and obsidian dark surfaces, 16dp tonal cards, pill buttons, and 24dp bottom sheets",
+                    "Standardized all UI icons across every screen and sheet to Material Rounded for a uniform modern look",
+                    "Added collapsing large headers, animated sliding pill switchers for Write/Layout and Print/Kindle, and smooth animated tab transitions",
+                    "Added miniature typographic book covers to the active hero card and library list on Books",
+                    "Upgraded Print preview with horizontal swipe paging and tap-to-inspect fullscreen page view"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.5.0",
                 date = "2027-01-02",
                 highlights = listOf(

@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,20 +59,18 @@ fun ImportManuscriptSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = EditorialSheetShape,
-        containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = { EditorialDragHandle() }
+        shape = ModernSheetShape,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { ModernDragHandle() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 26.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Import manuscript", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     text = "Word (.docx), PDF, RTF, Markdown, or plain text.",
@@ -80,15 +79,10 @@ fun ImportManuscriptSheet(
                 )
             }
 
-            EditorialHairline()
-
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Format preset",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
@@ -96,7 +90,7 @@ fun ImportManuscriptSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PublishingPreset.entries.forEach { preset ->
-                        EditorialTagChip(
+                        ModernPillChip(
                             label = preset.shortLabel,
                             selected = selectedPreset == preset,
                             onClick = { onSelectPreset(preset) }
@@ -110,44 +104,43 @@ fun ImportManuscriptSheet(
                 )
             }
 
-            EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Column(
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Proofread on import", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "Fix typos, spacing, and smart quotes automatically",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("Proofread on import", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Fix typos, spacing, and smart quotes automatically",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoFixOnImport,
+                        onCheckedChange = onToggleAutoFix
                     )
                 }
-                Switch(
-                    checked = autoFixOnImport,
-                    onCheckedChange = onToggleAutoFix
-                )
             }
 
-            EditorialHairline()
-
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onChooseFile,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = EditorialControlShape,
+                    shape = ModernPillShape,
                     contentPadding = PaddingValues(vertical = 13.dp)
                 ) {
                     Text("Choose file")
@@ -155,11 +148,13 @@ fun ImportManuscriptSheet(
                 TextButton(
                     onClick = onLoadSample,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = EditorialControlShape
+                    shape = ModernPillShape
                 ) {
-                    Text("Open sample manuscript")
+                    Text("Open sample manuscript", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }
@@ -183,143 +178,138 @@ fun MetadataEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = EditorialSheetShape,
-        containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = { EditorialDragHandle() }
+        shape = ModernSheetShape,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { ModernDragHandle() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 26.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Book info",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            Text("Book info", style = MaterialTheme.typography.headlineSmall)
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Book title") },
+                singleLine = true,
+                shape = ModernInnerShape,
+                modifier = Modifier.fillMaxWidth()
             )
-            EditorialHairline()
+            OutlinedTextField(
+                value = author,
+                onValueChange = { author = it },
+                label = { Text("Author") },
+                singleLine = true,
+                shape = ModernInnerShape,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = subtitle,
+                onValueChange = { subtitle = it },
+                label = { Text("Subtitle (optional)") },
+                singleLine = true,
+                shape = ModernInnerShape,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Book title") },
-                    singleLine = true,
-                    shape = EditorialControlShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = author,
-                    onValueChange = { author = it },
-                    label = { Text("Author") },
-                    singleLine = true,
-                    shape = EditorialControlShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = subtitle,
-                    onValueChange = { subtitle = it },
-                    label = { Text("Subtitle (optional)") },
-                    singleLine = true,
-                    shape = EditorialControlShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPublishingDetails = !showPublishingDetails }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("Publishing details", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Publisher, ISBN, year, language, and blurb",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showPublishingDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (showPublishingDetails) "Collapse details" else "Expand details",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-            EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
+                    AnimatedVisibility(visible = showPublishingDetails) {
+                        Column(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = publisher,
+                                    onValueChange = { publisher = it },
+                                    label = { Text("Publisher") },
+                                    singleLine = true,
+                                    shape = ModernInnerShape,
+                                    modifier = Modifier.weight(1.4f)
+                                )
+                                OutlinedTextField(
+                                    value = year,
+                                    onValueChange = { year = it },
+                                    label = { Text("Year") },
+                                    singleLine = true,
+                                    shape = ModernInnerShape,
+                                    modifier = Modifier.weight(0.6f)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = isbn,
+                                    onValueChange = { isbn = it },
+                                    label = { Text("ISBN") },
+                                    singleLine = true,
+                                    shape = ModernInnerShape,
+                                    modifier = Modifier.weight(1.3f)
+                                )
+                                OutlinedTextField(
+                                    value = language,
+                                    onValueChange = { language = it },
+                                    label = { Text("Lang") },
+                                    singleLine = true,
+                                    shape = ModernInnerShape,
+                                    modifier = Modifier.weight(0.7f)
+                                )
+                            }
+                            OutlinedTextField(
+                                value = description,
+                                onValueChange = { description = it },
+                                label = { Text("Blurb") },
+                                minLines = 3,
+                                maxLines = 5,
+                                shape = ModernInnerShape,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showPublishingDetails = !showPublishingDetails }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text("Publishing details", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "Publisher, ISBN, year, language, and blurb",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    imageVector = if (showPublishingDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (showPublishingDetails) "Collapse details" else "Expand details",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            AnimatedVisibility(visible = showPublishingDetails) {
-                Column(
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = publisher,
-                            onValueChange = { publisher = it },
-                            label = { Text("Publisher") },
-                            singleLine = true,
-                            shape = EditorialControlShape,
-                            modifier = Modifier.weight(1.4f)
-                        )
-                        OutlinedTextField(
-                            value = year,
-                            onValueChange = { year = it },
-                            label = { Text("Year") },
-                            singleLine = true,
-                            shape = EditorialControlShape,
-                            modifier = Modifier.weight(0.6f)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = isbn,
-                            onValueChange = { isbn = it },
-                            label = { Text("ISBN") },
-                            singleLine = true,
-                            shape = EditorialControlShape,
-                            modifier = Modifier.weight(1.3f)
-                        )
-                        OutlinedTextField(
-                            value = language,
-                            onValueChange = { language = it },
-                            label = { Text("Lang") },
-                            singleLine = true,
-                            shape = EditorialControlShape,
-                            modifier = Modifier.weight(0.7f)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Blurb") },
-                        minLines = 3,
-                        maxLines = 5,
-                        shape = EditorialControlShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            EditorialHairline()
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(top = 6.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                    shape = EditorialControlShape,
+                    shape = ModernPillShape,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text("Cancel")
@@ -340,7 +330,7 @@ fun MetadataEditorSheet(
                         )
                     },
                     modifier = Modifier.weight(1.3f),
-                    shape = EditorialControlShape
+                    shape = ModernPillShape
                 ) {
                     Text("Save")
                 }
@@ -360,20 +350,18 @@ fun SettingsAndUpdatesSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = EditorialSheetShape,
-        containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = { EditorialDragHandle() }
+        shape = ModernSheetShape,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { ModernDragHandle() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 28.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("FolioPress", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
@@ -382,85 +370,77 @@ fun SettingsAndUpdatesSheet(
                 )
             }
 
-            EditorialHairline()
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Text(
-                    text = "Updates",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                state.updateStatusMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                state.availableUpdate?.let { update ->
-                    if (update.releaseNotes.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Updates", style = MaterialTheme.typography.titleMedium)
+                    state.updateStatusMessage?.let { msg ->
                         Text(
-                            text = update.releaseNotes,
+                            text = msg,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    state.downloadProgress?.let { progress ->
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (state.downloadedUpdateFile != null) {
-                        Button(
-                            onClick = { onInstallUpdate(state.downloadedUpdateFile) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = EditorialControlShape
-                        ) {
-                            Text("Install v${update.versionName}")
-                        }
-                    } else {
-                        Button(
-                            onClick = onDownloadUpdate,
-                            enabled = state.downloadProgress == null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = EditorialControlShape
-                        ) {
+
+                    state.availableUpdate?.let { update ->
+                        if (update.releaseNotes.isNotBlank()) {
                             Text(
-                                if (state.downloadProgress != null) "Downloading..." else "Download v${update.versionName}"
+                                text = update.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                } ?: run {
-                    OutlinedButton(
-                        onClick = onCheckUpdates,
-                        enabled = !state.isCheckingUpdate,
-                        shape = EditorialControlShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Text(if (state.isCheckingUpdate) "Checking..." else "Check for updates")
+                        state.downloadProgress?.let { progress ->
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (state.downloadedUpdateFile != null) {
+                            Button(
+                                onClick = { onInstallUpdate(state.downloadedUpdateFile) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = ModernPillShape
+                            ) {
+                                Text("Install v${update.versionName}")
+                            }
+                        } else {
+                            Button(
+                                onClick = onDownloadUpdate,
+                                enabled = state.downloadProgress == null,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = ModernPillShape
+                            ) {
+                                Text(
+                                    if (state.downloadProgress != null) "Downloading..." else "Download v${update.versionName}"
+                                )
+                            }
+                        }
+                    } ?: run {
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            enabled = !state.isCheckingUpdate,
+                            shape = ModernPillShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(if (state.isCheckingUpdate) "Checking..." else "Check for updates")
+                        }
                     }
                 }
             }
 
-            EditorialHairline()
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     text = "Release notes",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.titleMedium
                 )
                 AppUpdateManager.IN_APP_CHANGELOG.forEach { entry ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -468,8 +448,7 @@ fun SettingsAndUpdatesSheet(
                             Text(
                                 text = "v${entry.version}",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -488,6 +467,8 @@ fun SettingsAndUpdatesSheet(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }

@@ -1,6 +1,11 @@
 package com.foliopress.app.ui
 
 import android.graphics.Paint
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,22 +25,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridOff
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,10 +57,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,6 +86,8 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.foliopress.app.domain.BlockType
 import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.domain.BookTextAlignment
@@ -84,6 +97,7 @@ import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.engine.BookPaginationEngine
 import com.foliopress.app.engine.PrintPdfExportEngine
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private enum class PreviewMode(val label: String) {
@@ -98,9 +112,9 @@ private enum class KindleTheme(
     val muted: Color,
     val border: Color
 ) {
-    PAPERWHITE("Paperwhite", Color(0xFFFAF9F5), Color(0xFF1A1917), Color(0xFF6B6760), Color(0xFFDCD5C9)),
-    SEPIA("Sepia", Color(0xFFF2E8D3), Color(0xFF3A2E20), Color(0xFF7A6955), Color(0xFFD5C4A6)),
-    NIGHT("Night", Color(0xFF161513), Color(0xFFE7E2DA), Color(0xFF979087), Color(0xFF322D28))
+    PAPERWHITE("Paperwhite", Color(0xFFFFFFFF), Color(0xFF141416), Color(0xFF6B6B73), Color(0xFFE4E4EA)),
+    SEPIA("Sepia", Color(0xFFF4ECDC), Color(0xFF33291E), Color(0xFF786855), Color(0xFFDDD0B8)),
+    NIGHT("Night", Color(0xFF121215), Color(0xFFEBEBF0), Color(0xFF94949E), Color(0xFF282830))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,16 +141,26 @@ fun PreviewExportScreen(
 
     var previewModeIdx by rememberSaveable { mutableIntStateOf(0) }
     var showMarginGuides by rememberSaveable { mutableStateOf(true) }
-    var pageIdx by rememberSaveable(project.id) { mutableIntStateOf(0) }
     var kindleThemeIdx by rememberSaveable { mutableIntStateOf(0) }
     var kindleChapterIdx by rememberSaveable(project.id) { mutableIntStateOf(0) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
+    var fullscreenInspect by remember { mutableStateOf(false) }
 
     val previewMode = PreviewMode.entries.getOrElse(previewModeIdx) { PreviewMode.PRINT_PAGE }
     val kindleTheme = KindleTheme.entries.getOrElse(kindleThemeIdx) { KindleTheme.PAPERWHITE }
-    val safePageIdx = pageIdx.coerceIn(0, (state.pages.size - 1).coerceAtLeast(0))
-    val currentPage = state.pages.getOrNull(safePageIdx)
     val recommendedFormat = project.formatSettings.preset.recommendedExport
+
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { state.pages.size.coerceAtLeast(1) })
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(project.id) {
+        if (pagerState.currentPage != 0) {
+            pagerState.scrollToPage(0)
+        }
+    }
+
+    val safePageIdx = pagerState.currentPage.coerceIn(0, (state.pages.size - 1).coerceAtLeast(0))
+    val currentPage = state.pages.getOrNull(safePageIdx)
 
     val jumpTargets = remember(state.pages) {
         state.pages.mapIndexedNotNull { idx, p ->
@@ -145,7 +169,7 @@ fun PreviewExportScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        EditorialUnderlineTabBar(
+        ModernSlidingSegmentedBar(
             tabs = PreviewMode.entries.map { it.label },
             selectedIndex = previewModeIdx,
             onSelect = { previewModeIdx = it },
@@ -153,9 +177,9 @@ fun PreviewExportScreen(
                 if (previewMode == PreviewMode.PRINT_PAGE) {
                     IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
                         Icon(
-                            imageVector = if (showMarginGuides) Icons.Filled.GridOn else Icons.Outlined.GridOn,
+                            imageVector = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
                             contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides",
-                            tint = if (showMarginGuides) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (showMarginGuides) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
@@ -177,7 +201,7 @@ fun PreviewExportScreen(
                                         .background(t.bg)
                                         .border(
                                             width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                            color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline,
                                             shape = CircleShape
                                         )
                                 )
@@ -190,196 +214,250 @@ fun PreviewExportScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp)
+            contentPadding = PaddingValues(top = 6.dp, bottom = 34.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Print Proof Desk or Clean Kindle Reading Sheet
             item(key = "preview_stage") {
-                if (previewMode == PreviewMode.PRINT_PAGE && currentPage != null) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp)
-                                .clip(EditorialPanelShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, EditorialPanelShape)
-                                .padding(horizontal = 18.dp, vertical = 20.dp),
-                            contentAlignment = Alignment.Center
+                AnimatedContent(
+                    targetState = previewMode,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(170)) togetherWith fadeOut(animationSpec = tween(120))
+                    },
+                    label = "preview_mode_transition"
+                ) { mode ->
+                    if (mode == PreviewMode.PRINT_PAGE && currentPage != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            PrintBookPageCanvas(
-                                page = currentPage,
-                                fontFamily = project.formatSettings.fontFamily,
-                                showMarginGuides = showMarginGuides,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.92f)
-                                    .aspectRatio((currentPage.pageWidthPt / currentPage.pageHeightPt).coerceIn(0.55f, 0.85f))
-                                    .border(1.dp, Color(0xFFCBC1B1), RoundedCornerShape(2.dp))
-                            )
-                        }
-
-                        // Minimal Flat Page Stepper + Section Jump Menu
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            IconButton(
-                                onClick = { pageIdx = (safePageIdx - 1).coerceAtLeast(0) },
-                                enabled = safePageIdx > 0
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(horizontal = 24.dp),
+                                pageSpacing = 14.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { pageIndex ->
+                                val page = state.pages.getOrNull(pageIndex) ?: return@HorizontalPager
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(ModernCardShape)
+                                        .clickable { fullscreenInspect = true },
+                                    shape = ModernCardShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 18.dp, vertical = 20.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        PrintBookPageCanvas(
+                                            page = page,
+                                            fontFamily = project.formatSettings.fontFamily,
+                                            showMarginGuides = showMarginGuides,
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.92f)
+                                                .aspectRatio((page.pageWidthPt / page.pageHeightPt).coerceIn(0.55f, 0.85f))
+                                                .border(0.75.dp, Color(0xFFD4D4DC), RoundedCornerShape(4.dp))
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.OpenInFull,
+                                            contentDescription = "Inspect fullscreen",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(16.dp)
+                                        )
+                                    }
+                                }
                             }
 
-                            Box {
-                                Column(
+                            // Pill Page Stepper + Jump Menu
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                                shape = ModernPillShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .clip(EditorialControlShape)
-                                        .clickable(enabled = jumpTargets.isNotEmpty()) { jumpMenuOpen = true }
-                                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        text = "Page ${safePageIdx + 1} of ${state.pages.size}",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = currentPage.chapterTitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (jumpTargets.isNotEmpty()) {
-                                            Icon(
-                                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                                contentDescription = "Jump to section",
-                                                modifier = Modifier.size(14.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage((safePageIdx - 1).coerceAtLeast(0))
+                                            }
+                                        },
+                                        enabled = safePageIdx > 0
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Previous page")
+                                    }
+
+                                    Box {
+                                        Column(
+                                            modifier = Modifier
+                                                .clip(ModernPillShape)
+                                                .clickable(enabled = jumpTargets.isNotEmpty()) { jumpMenuOpen = true }
+                                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = "Page ${safePageIdx + 1} of ${state.pages.size}",
+                                                style = MaterialTheme.typography.labelLarge
                                             )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = currentPage.chapterTitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (jumpTargets.isNotEmpty()) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                                        contentDescription = "Jump to section",
+                                                        modifier = Modifier.size(14.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        DropdownMenu(
+                                            expanded = jumpMenuOpen,
+                                            onDismissRequest = { jumpMenuOpen = false }
+                                        ) {
+                                            jumpTargets.forEach { (targetIdx, label) ->
+                                                DropdownMenuItem(
+                                                    text = { Text("${targetIdx + 1}. $label", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                    onClick = {
+                                                        jumpMenuOpen = false
+                                                        coroutineScope.launch {
+                                                            pagerState.animateScrollToPage(targetIdx)
+                                                        }
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                DropdownMenu(
-                                    expanded = jumpMenuOpen,
-                                    onDismissRequest = { jumpMenuOpen = false }
-                                ) {
-                                    jumpTargets.forEach { (targetIdx, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text("${targetIdx + 1}. $label", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                            onClick = {
-                                                pageIdx = targetIdx
-                                                jumpMenuOpen = false
+
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage((safePageIdx + 1).coerceAtMost(state.pages.lastIndex))
                                             }
-                                        )
+                                        },
+                                        enabled = safePageIdx < state.pages.lastIndex
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Next page")
                                     }
                                 }
                             }
-
-                            IconButton(
-                                onClick = { pageIdx = (safePageIdx + 1).coerceAtMost(state.pages.lastIndex) },
-                                enabled = safePageIdx < state.pages.lastIndex
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page")
-                            }
                         }
-
-                        EditorialHairline()
+                    } else {
+                        KindleReaderSheet(
+                            project = project,
+                            theme = kindleTheme,
+                            selectedChapterIdx = kindleChapterIdx,
+                            onSelectChapter = { kindleChapterIdx = it }
+                        )
                     }
-                } else {
-                    KindleReaderSheet(
-                        project = project,
-                        theme = kindleTheme,
-                        selectedChapterIdx = kindleChapterIdx,
-                        onSelectChapter = { kindleChapterIdx = it }
-                    )
                 }
             }
 
-            // Flat Editorial Export Section (Single latest-export location)
-            item(key = "export_footer") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            // Modern Tonal Export Card (Single latest-export location)
+            item(key = "export_card") {
+                Surface(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    shape = ModernCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Export", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = "${project.formatSettings.preset.displayName}  ·  Recommended: ${recommendedFormat.extension.uppercase()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Button(
-                            onClick = { onExport(recommendedFormat) },
-                            modifier = Modifier.weight(1.35f),
-                            shape = EditorialControlShape,
-                            contentPadding = PaddingValues(vertical = 13.dp)
-                        ) {
-                            Text("Export ${recommendedFormat.extension.uppercase()}")
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Export", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${project.formatSettings.preset.displayName} · Recommended: ${recommendedFormat.extension.uppercase()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        OutlinedButton(
-                            onClick = onOpenExportSheet,
-                            modifier = Modifier.weight(1f),
-                            shape = EditorialControlShape,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            contentPadding = PaddingValues(vertical = 13.dp)
-                        ) {
-                            Text("All formats")
-                        }
-                    }
 
-                    state.lastExport?.let { artifact ->
-                        Spacer(modifier = Modifier.height(2.dp))
-                        EditorialHairline()
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Button(
+                                onClick = { onExport(recommendedFormat) },
+                                modifier = Modifier.weight(1.35f),
+                                shape = ModernPillShape,
+                                contentPadding = PaddingValues(vertical = 13.dp)
                             ) {
-                                Text(
-                                    text = "Latest export",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = artifact.fileName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${formatBytes(artifact.fileSizeBytes)}  ·  ${artifact.pageCountEstimate} pages",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text("Export ${recommendedFormat.extension.uppercase()}")
                             }
-                            Row {
-                                IconButton(onClick = { onSaveExport(artifact) }) {
-                                    Icon(Icons.Filled.Download, contentDescription = "Save to device")
+                            OutlinedButton(
+                                onClick = onOpenExportSheet,
+                                modifier = Modifier.weight(1f),
+                                shape = ModernPillShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                contentPadding = PaddingValues(vertical = 13.dp)
+                            ) {
+                                Text("All formats")
+                            }
+                        }
+
+                        state.lastExport?.let { artifact ->
+                            ModernHairline()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Latest export",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = artifact.fileName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${formatBytes(artifact.fileSizeBytes)} · ${artifact.pageCountEstimate} pages",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                IconButton(onClick = { onShareExport(artifact) }) {
-                                    Icon(Icons.Filled.Share, contentDescription = "Share export")
-                                }
-                                IconButton(onClick = { onOpenExport(artifact) }) {
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open export")
+                                Row {
+                                    IconButton(onClick = { onSaveExport(artifact) }) {
+                                        Icon(Icons.Rounded.Download, contentDescription = "Save to device")
+                                    }
+                                    IconButton(onClick = { onShareExport(artifact) }) {
+                                        Icon(Icons.Rounded.Share, contentDescription = "Share export")
+                                    }
+                                    IconButton(onClick = { onOpenExport(artifact) }) {
+                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open export")
+                                    }
                                 }
                             }
                         }
@@ -389,47 +467,171 @@ fun PreviewExportScreen(
         }
     }
 
-    // Hairline-Divided Export Formats Sheet
+    // Fullscreen Print Page Inspector
+    if (fullscreenInspect && state.pages.isNotEmpty()) {
+        Dialog(
+            onDismissRequest = { fullscreenInspect = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val modalPagerState = rememberPagerState(
+                initialPage = safePageIdx,
+                pageCount = { state.pages.size }
+            )
+            val modalScope = rememberCoroutineScope()
+
+            LaunchedEffect(modalPagerState.currentPage) {
+                if (pagerState.currentPage != modalPagerState.currentPage) {
+                    pagerState.scrollToPage(modalPagerState.currentPage)
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { fullscreenInspect = false }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close fullscreen preview")
+                        }
+                        Text(
+                            text = "Page ${modalPagerState.currentPage + 1} of ${state.pages.size}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
+                            Icon(
+                                imageVector = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
+                                contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides"
+                            )
+                        }
+                    }
+                    ModernHairline()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        HorizontalPager(
+                            state = modalPagerState,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            pageSpacing = 12.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { idx ->
+                            val p = state.pages.getOrNull(idx) ?: return@HorizontalPager
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PrintBookPageCanvas(
+                                    page = p,
+                                    fontFamily = project.formatSettings.fontFamily,
+                                    showMarginGuides = showMarginGuides,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio((p.pageWidthPt / p.pageHeightPt).coerceIn(0.55f, 0.85f))
+                                        .border(0.75.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                modalScope.launch {
+                                    modalPagerState.animateScrollToPage((modalPagerState.currentPage - 1).coerceAtLeast(0))
+                                }
+                            },
+                            enabled = modalPagerState.currentPage > 0
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Previous page")
+                        }
+                        Text(
+                            text = state.pages.getOrNull(modalPagerState.currentPage)?.chapterTitle.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center
+                        )
+                        IconButton(
+                            onClick = {
+                                modalScope.launch {
+                                    modalPagerState.animateScrollToPage((modalPagerState.currentPage + 1).coerceAtMost(state.pages.lastIndex))
+                                }
+                            },
+                            enabled = modalPagerState.currentPage < state.pages.lastIndex
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Next page")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Export Formats Bottom Sheet
     if (state.showExportSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissExportSheet,
-            shape = EditorialSheetShape,
-            containerColor = MaterialTheme.colorScheme.background,
-            dragHandle = { EditorialDragHandle() }
+            shape = ModernSheetShape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { ModernDragHandle() }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 26.dp)
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Export formats",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-                EditorialHairline()
+                Text("Export formats", style = MaterialTheme.typography.headlineSmall)
 
-                ExportFormatRow(
-                    format = ExportFormat.EPUB,
-                    icon = Icons.Filled.Book,
-                    recommended = recommendedFormat == ExportFormat.EPUB,
-                    onExport = { onExport(ExportFormat.EPUB) }
-                )
-                EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
-                ExportFormatRow(
-                    format = ExportFormat.PRINT_PDF,
-                    icon = Icons.Filled.PictureAsPdf,
-                    recommended = recommendedFormat == ExportFormat.PRINT_PDF,
-                    onExport = { onExport(ExportFormat.PRINT_PDF) }
-                )
-                EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
-                ExportFormatRow(
-                    format = ExportFormat.FORMATTED_DOCX,
-                    icon = Icons.Filled.Description,
-                    recommended = recommendedFormat == ExportFormat.FORMATTED_DOCX,
-                    onExport = { onExport(ExportFormat.FORMATTED_DOCX) }
-                )
+                Surface(
+                    shape = ModernCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        ExportFormatRow(
+                            format = ExportFormat.EPUB,
+                            icon = Icons.Rounded.Book,
+                            recommended = recommendedFormat == ExportFormat.EPUB,
+                            onExport = { onExport(ExportFormat.EPUB) }
+                        )
+                        ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
+                        ExportFormatRow(
+                            format = ExportFormat.PRINT_PDF,
+                            icon = Icons.Rounded.PictureAsPdf,
+                            recommended = recommendedFormat == ExportFormat.PRINT_PDF,
+                            onExport = { onExport(ExportFormat.PRINT_PDF) }
+                        )
+                        ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
+                        ExportFormatRow(
+                            format = ExportFormat.FORMATTED_DOCX,
+                            icon = Icons.Rounded.Description,
+                            recommended = recommendedFormat == ExportFormat.FORMATTED_DOCX,
+                            onExport = { onExport(ExportFormat.FORMATTED_DOCX) }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
             }
         }
     }
@@ -447,28 +649,28 @@ private fun PrintBookPageCanvas(
     }
     val textPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(24, 24, 24)
+            color = android.graphics.Color.rgb(22, 22, 24)
         }
     }
     val mutedPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(105, 105, 105)
+            color = android.graphics.Color.rgb(106, 106, 114)
         }
     }
     val rulePaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(145, 138, 128)
+            color = android.graphics.Color.rgb(160, 160, 168)
         }
     }
     val guideStroke = remember {
         Stroke(
-            width = 1.5f,
+            width = 1.4f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
         )
     }
 
     Canvas(
-        modifier = modifier.background(Color(0xFFFFFDF8), RoundedCornerShape(2.dp))
+        modifier = modifier.background(Color(0xFFFFFFFF), RoundedCornerShape(4.dp))
     ) {
         val scale = size.width / page.pageWidthPt
 
@@ -479,7 +681,7 @@ private fun PrintBookPageCanvas(
             val botPx = (page.pageHeightPt - page.bottomMarginPt) * scale
 
             drawRect(
-                color = Color(0x44B8532A),
+                color = Color(0x38111113),
                 topLeft = Offset(leftPx, topPx),
                 size = Size((rightPx - leftPx).coerceAtLeast(1f), (botPx - topPx).coerceAtLeast(1f)),
                 style = guideStroke
@@ -526,14 +728,17 @@ private fun KindleReaderSheet(
     val lineHeightSp = ((cfg.fontSizePt + 2.5f) * cfg.lineSpacing).sp
     val indentSp = (cfg.firstLineIndentInches * 54f).sp
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            shape = EditorialControlShape,
+            modifier = Modifier.fillMaxWidth(),
+            shape = ModernCardShape,
             color = theme.bg,
-            border = BorderStroke(1.dp, theme.border)
+            border = BorderStroke(0.75.dp, theme.border)
         ) {
             Column(
                 modifier = Modifier
@@ -665,37 +870,41 @@ private fun KindleReaderSheet(
         }
 
         if (project.chapters.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                shape = ModernPillShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                IconButton(
-                    onClick = { onSelectChapter((safeChIdx - 1).coerceAtLeast(0)) },
-                    enabled = safeChIdx > 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous chapter")
-                }
-                Text(
-                    text = chapter.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
-                IconButton(
-                    onClick = { onSelectChapter((safeChIdx + 1).coerceAtMost(project.chapters.lastIndex)) },
-                    enabled = safeChIdx < project.chapters.lastIndex
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next chapter")
+                    IconButton(
+                        onClick = { onSelectChapter((safeChIdx - 1).coerceAtLeast(0)) },
+                        enabled = safeChIdx > 0
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Previous chapter")
+                    }
+                    Text(
+                        text = chapter.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center
+                    )
+                    IconButton(
+                        onClick = { onSelectChapter((safeChIdx + 1).coerceAtMost(project.chapters.lastIndex)) },
+                        enabled = safeChIdx < project.chapters.lastIndex
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Next chapter")
+                    }
                 }
             }
         }
-
-        EditorialHairline()
     }
 }
 
@@ -709,13 +918,13 @@ private fun ExportFormatRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (recommended) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(14.dp))
@@ -727,14 +936,14 @@ private fun ExportFormatRow(
                 Text(
                     text = format.title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
                 if (recommended) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Recommended",
+                        text = "· Recommended",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -748,17 +957,17 @@ private fun ExportFormatRow(
         if (recommended) {
             Button(
                 onClick = onExport,
-                shape = EditorialControlShape,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                shape = ModernPillShape,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text("Export")
             }
         } else {
             OutlinedButton(
                 onClick = onExport,
-                shape = EditorialControlShape,
+                shape = ModernPillShape,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text("Export")
             }

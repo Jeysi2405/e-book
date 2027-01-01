@@ -7,77 +7,76 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
-    primary = TerracottaInk,
-    onPrimary = Color.White,
-    primaryContainer = TerracottaWash,
-    onPrimaryContainer = TerracottaDeep,
-    secondary = InkCarbon,
-    onSecondary = PaperPure,
-    secondaryContainer = PaperTone,
-    onSecondaryContainer = InkCarbon,
-    tertiary = EditorialSage,
-    onTertiary = Color.White,
-    tertiaryContainer = SageWash,
-    onTertiaryContainer = SageDeep,
-    error = EditorialCrimson,
-    onError = Color.White,
-    errorContainer = CrimsonWash,
-    onErrorContainer = CrimsonDeep,
-    background = PaperCanvas,
-    onBackground = InkCarbon,
-    surface = PaperPure,
-    onSurface = InkCarbon,
-    surfaceContainerLowest = PaperPure,
-    surfaceContainerLow = PaperToneLow,
-    surfaceContainer = PaperTone,
-    surfaceContainerHigh = PaperToneHigh,
-    surfaceVariant = PaperTone,
-    onSurfaceVariant = InkMuted,
-    outline = HairlineWarm,
-    outlineVariant = HairlineSubtle
+    primary = CrispInk,
+    onPrimary = CrispWhite,
+    primaryContainer = CrispSurfaceHigh,
+    onPrimaryContainer = CrispInk,
+    secondary = CrispInkSecondary,
+    onSecondary = CrispWhite,
+    secondaryContainer = CrispSurface,
+    onSecondaryContainer = CrispInk,
+    tertiary = DiffGreenLight,
+    onTertiary = CrispWhite,
+    tertiaryContainer = DiffGreenWashLight,
+    onTertiaryContainer = DiffGreenDeepLight,
+    error = DiffRedLight,
+    onError = CrispWhite,
+    errorContainer = DiffRedWashLight,
+    onErrorContainer = DiffRedDeepLight,
+    background = CrispWhite,
+    onBackground = CrispInk,
+    surface = CrispWhite,
+    onSurface = CrispInk,
+    surfaceContainerLowest = CrispWhite,
+    surfaceContainerLow = CrispSurfaceLow,
+    surfaceContainer = CrispSurface,
+    surfaceContainerHigh = CrispSurfaceHigh,
+    surfaceVariant = CrispSurface,
+    onSurfaceVariant = CrispInkMuted,
+    outline = CrispBorder,
+    outlineVariant = CrispHairline
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkTerracotta,
-    onPrimary = Color(0xFF281005),
-    primaryContainer = DarkTerracottaWash,
-    onPrimaryContainer = DarkTerracottaText,
-    secondary = DarkInkParchment,
-    onSecondary = DarkPaperCanvas,
-    secondaryContainer = DarkPaperTone,
-    onSecondaryContainer = DarkInkParchment,
-    tertiary = DarkSage,
-    onTertiary = Color(0xFF0A241A),
-    tertiaryContainer = DarkSageWash,
-    onTertiaryContainer = DarkSageText,
-    error = DarkCrimson,
-    onError = Color(0xFF3E0A08),
-    errorContainer = DarkCrimsonWash,
-    onErrorContainer = DarkCrimsonText,
-    background = DarkPaperCanvas,
-    onBackground = DarkInkParchment,
-    surface = DarkPaperSurface,
-    onSurface = DarkInkParchment,
-    surfaceContainerLowest = DarkPaperCanvas,
-    surfaceContainerLow = DarkPaperToneLow,
-    surfaceContainer = DarkPaperTone,
-    surfaceContainerHigh = DarkPaperToneHigh,
-    surfaceVariant = DarkPaperTone,
-    onSurfaceVariant = DarkInkMuted,
-    outline = DarkHairline,
-    outlineVariant = DarkHairlineSubtle
+    primary = ObsidianInk,
+    onPrimary = ObsidianBg,
+    primaryContainer = ObsidianSurfaceHigh,
+    onPrimaryContainer = ObsidianInk,
+    secondary = ObsidianInkSecondary,
+    onSecondary = ObsidianBg,
+    secondaryContainer = ObsidianSurfaceMid,
+    onSecondaryContainer = ObsidianInk,
+    tertiary = DiffGreenDark,
+    onTertiary = ObsidianBg,
+    tertiaryContainer = DiffGreenWashDark,
+    onTertiaryContainer = DiffGreenTextDark,
+    error = DiffRedDark,
+    onError = ObsidianBg,
+    errorContainer = DiffRedWashDark,
+    onErrorContainer = DiffRedTextDark,
+    background = ObsidianBg,
+    onBackground = ObsidianInk,
+    surface = ObsidianSurface,
+    onSurface = ObsidianInk,
+    surfaceContainerLowest = ObsidianBg,
+    surfaceContainerLow = ObsidianSurfaceLow,
+    surfaceContainer = ObsidianSurfaceMid,
+    surfaceContainerHigh = ObsidianSurfaceHigh,
+    surfaceVariant = ObsidianSurfaceMid,
+    onSurfaceVariant = ObsidianInkMuted,
+    outline = ObsidianBorder,
+    outlineVariant = ObsidianHairline
 )
 
-private val EditorialShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(10.dp),
-    extraLarge = RoundedCornerShape(12.dp)
+private val ModernReaderShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable
@@ -89,7 +88,7 @@ fun FolioPressTheme(
     MaterialTheme(
         colorScheme = colors,
         typography = FolioTypography,
-        shapes = EditorialShapes,
+        shapes = ModernReaderShapes,
         content = content
     )
 }

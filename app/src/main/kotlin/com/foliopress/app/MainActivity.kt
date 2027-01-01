@@ -10,6 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,22 +31,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Spellcheck
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Spellcheck
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -50,8 +54,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,21 +63,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foliopress.app.domain.ExportedArtifact
-import com.foliopress.app.ui.EditorialControlShape
-import com.foliopress.app.ui.EditorialHairline
-import com.foliopress.app.ui.EditorialPanelShape
 import com.foliopress.app.ui.EditorFormatScreen
 import com.foliopress.app.ui.FolioViewModel
 import com.foliopress.app.ui.ImportManuscriptSheet
 import com.foliopress.app.ui.MainTab
 import com.foliopress.app.ui.MetadataEditorSheet
+import com.foliopress.app.ui.ModernCardShape
+import com.foliopress.app.ui.ModernHairline
+import com.foliopress.app.ui.ModernPillShape
 import com.foliopress.app.ui.PreviewExportScreen
 import com.foliopress.app.ui.ProofreadScreen
 import com.foliopress.app.ui.SettingsAndUpdatesSheet
@@ -141,6 +148,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -161,6 +169,11 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
         }
     }
 
+    LaunchedEffect(state.activeTab) {
+        scrollBehavior.state.heightOffset = 0f
+        scrollBehavior.state.contentOffset = 0f
+    }
+
     LaunchedEffect(state.statusBanner, state.errorMessage) {
         val msg = state.errorMessage ?: state.statusBanner
         if (msg != null) {
@@ -170,47 +183,65 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
+            val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+            val titleSize = lerp(27.sp, 19.sp, collapsedFraction)
+            val titleLineHeight = lerp(33.sp, 24.sp, collapsedFraction)
+
             Column {
-                TopAppBar(
+                MediumTopAppBar(
+                    scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        actionIconContentColor = MaterialTheme.colorScheme.onBackground
                     ),
                     title = {
                         Column {
                             Text(
                                 text = if (state.activeTab == MainTab.STUDIO) "FolioPress" else state.activeTab.label,
-                                style = MaterialTheme.typography.headlineSmall
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontSize = titleSize,
+                                    lineHeight = titleLineHeight
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val subtitle = if (state.activeTab != MainTab.STUDIO) {
                                 state.activeProject?.metadata?.title
                             } else {
                                 null
                             }
-                            if (!subtitle.isNullOrBlank()) {
+                            if (!subtitle.isNullOrBlank() && collapsedFraction < 0.7f) {
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.alpha((1f - collapsedFraction * 1.4f).coerceIn(0f, 1f))
                                 )
                             }
                         }
                     },
                     actions = {
                         if (state.activeTab == MainTab.STUDIO && state.projects.isNotEmpty()) {
-                            TextButton(
+                            FilledTonalButton(
                                 onClick = { viewModel.setImportSheetVisible(true) },
-                                shape = EditorialControlShape,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                shape = ModernPillShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(end = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Add,
+                                    imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -219,20 +250,22 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                             }
                         } else if (state.activeProject != null && state.activeTab != MainTab.STUDIO) {
                             IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
-                                Icon(Icons.Filled.Info, contentDescription = "Book info")
+                                Icon(Icons.Rounded.Info, contentDescription = "Book info")
                             }
                         }
                         IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Settings and updates")
+                            Icon(Icons.Rounded.Settings, contentDescription = "Settings and updates")
                         }
                     }
                 )
-                EditorialHairline()
+                ModernHairline(
+                    modifier = Modifier.alpha(scrollBehavior.state.overlappedFraction.coerceIn(0f, 1f))
+                )
             }
         },
         bottomBar = {
             Column {
-                EditorialHairline()
+                ModernHairline()
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.background,
                     tonalElevation = 0.dp
@@ -240,33 +273,43 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     MainTab.entries.forEach { tab ->
                         val selected = state.activeTab == tab
                         val icon = when (tab) {
-                            MainTab.STUDIO -> if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
-                            MainTab.PROOFREAD -> if (selected) Icons.Filled.Spellcheck else Icons.Outlined.Spellcheck
-                            MainTab.EDITOR -> if (selected) Icons.Filled.EditNote else Icons.Outlined.EditNote
-                            MainTab.PREVIEW -> if (selected) Icons.Filled.Book else Icons.Outlined.Book
+                            MainTab.STUDIO -> Icons.AutoMirrored.Rounded.MenuBook
+                            MainTab.PROOFREAD -> Icons.Rounded.Spellcheck
+                            MainTab.EDITOR -> Icons.Rounded.EditNote
+                            MainTab.PREVIEW -> Icons.Rounded.Book
                         }
                         NavigationBarItem(
                             selected = selected,
                             onClick = { viewModel.selectTab(tab) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = MaterialTheme.colorScheme.onBackground,
+                                selectedTextColor = MaterialTheme.colorScheme.onBackground,
                                 indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
                             ),
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
                             icon = {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(icon, contentDescription = tab.label)
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.size(23.dp)
+                                    )
                                     if (tab == MainTab.PROOFREAD && state.analysis.issues.isNotEmpty()) {
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .offset(x = 4.dp, y = (-2).dp)
+                                                .offset(x = 5.dp, y = (-2).dp)
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary)
+                                                .background(MaterialTheme.colorScheme.onBackground)
                                         )
                                     }
                                 }
@@ -282,80 +325,88 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (state.activeTab) {
-                MainTab.STUDIO -> StudioScreen(
-                    state = state,
-                    onOpenImportSheet = { viewModel.setImportSheetVisible(true) },
-                    onLoadSample = { viewModel.loadSampleManuscript(autoFixImmediately = false) },
-                    onOpenProject = viewModel::openProject,
-                    onOpenBookInfo = { proj ->
-                        if (state.activeProject?.id != proj.id) {
-                            viewModel.openProject(proj)
-                        }
-                        viewModel.setMetadataSheetVisible(true)
-                    },
-                    onDeleteProject = viewModel::deleteProject,
-                    onAutoFixAndFormat = viewModel::autoProofreadAndFormat,
-                    onGoToExport = { viewModel.selectTab(MainTab.PREVIEW) }
-                )
+            AnimatedContent(
+                targetState = state.activeTab,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(130))
+                },
+                label = "main_tab_transition"
+            ) { tab ->
+                when (tab) {
+                    MainTab.STUDIO -> StudioScreen(
+                        state = state,
+                        onOpenImportSheet = { viewModel.setImportSheetVisible(true) },
+                        onLoadSample = { viewModel.loadSampleManuscript(autoFixImmediately = false) },
+                        onOpenProject = viewModel::openProject,
+                        onOpenBookInfo = { proj ->
+                            if (state.activeProject?.id != proj.id) {
+                                viewModel.openProject(proj)
+                            }
+                            viewModel.setMetadataSheetVisible(true)
+                        },
+                        onDeleteProject = viewModel::deleteProject,
+                        onAutoFixAndFormat = viewModel::autoProofreadAndFormat,
+                        onGoToExport = { viewModel.selectTab(MainTab.PREVIEW) }
+                    )
 
-                MainTab.PROOFREAD -> ProofreadScreen(
-                    state = state,
-                    onSelectCategory = viewModel::selectIssueCategory,
-                    onApplyFix = viewModel::applyIssueFix,
-                    onIgnoreIssue = viewModel::ignoreIssue,
-                    onFixAll = viewModel::fixAllIssues,
-                    onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) },
-                    onGoToPreview = { viewModel.selectTab(MainTab.PREVIEW) }
-                )
+                    MainTab.PROOFREAD -> ProofreadScreen(
+                        state = state,
+                        onSelectCategory = viewModel::selectIssueCategory,
+                        onApplyFix = viewModel::applyIssueFix,
+                        onIgnoreIssue = viewModel::ignoreIssue,
+                        onFixAll = viewModel::fixAllIssues,
+                        onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) },
+                        onGoToPreview = { viewModel.selectTab(MainTab.PREVIEW) }
+                    )
 
-                MainTab.EDITOR -> EditorFormatScreen(
-                    state = state,
-                    onSelectChapter = viewModel::selectChapter,
-                    onAddChapter = { viewModel.addChapter() },
-                    onUpdateChapterHeader = viewModel::updateChapterHeader,
-                    onMoveChapter = viewModel::moveChapter,
-                    onDeleteChapter = viewModel::deleteChapter,
-                    onUpdateBlock = viewModel::updateBlock,
-                    onAddBlock = { chIdx, afterId, type -> viewModel.addBlock(chIdx, afterId, type) },
-                    onMoveBlock = viewModel::moveBlock,
-                    onDeleteBlock = viewModel::deleteBlock,
-                    onApplyPreset = viewModel::applyPreset,
-                    onUpdateFormat = viewModel::updateFormatSettings,
-                    onPreviewFormat = viewModel::previewFormatSettings,
-                    onCommitFormatDrag = viewModel::commitFormatSliderDrag,
-                    onUndo = viewModel::undo,
-                    onRedo = viewModel::redo,
-                    onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) }
-                )
+                    MainTab.EDITOR -> EditorFormatScreen(
+                        state = state,
+                        onSelectChapter = viewModel::selectChapter,
+                        onAddChapter = { viewModel.addChapter() },
+                        onUpdateChapterHeader = viewModel::updateChapterHeader,
+                        onMoveChapter = viewModel::moveChapter,
+                        onDeleteChapter = viewModel::deleteChapter,
+                        onUpdateBlock = viewModel::updateBlock,
+                        onAddBlock = { chIdx, afterId, type -> viewModel.addBlock(chIdx, afterId, type) },
+                        onMoveBlock = viewModel::moveBlock,
+                        onDeleteBlock = viewModel::deleteBlock,
+                        onApplyPreset = viewModel::applyPreset,
+                        onUpdateFormat = viewModel::updateFormatSettings,
+                        onPreviewFormat = viewModel::previewFormatSettings,
+                        onCommitFormatDrag = viewModel::commitFormatSliderDrag,
+                        onUndo = viewModel::undo,
+                        onRedo = viewModel::redo,
+                        onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) }
+                    )
 
-                MainTab.PREVIEW -> PreviewExportScreen(
-                    state = state,
-                    onOpenExportSheet = { viewModel.setExportSheetVisible(true) },
-                    onDismissExportSheet = { viewModel.setExportSheetVisible(false) },
-                    onExport = viewModel::exportAs,
-                    onSaveExport = { artifact ->
-                        pendingSaveArtifact = artifact
-                        saveDocLauncher.launch(artifact.fileName)
-                    },
-                    onShareExport = { artifact ->
-                        try {
-                            context.startActivity(
-                                Intent.createChooser(viewModel.createShareIntent(artifact), "Share ${artifact.fileName}")
-                            )
-                        } catch (_: Exception) {
-                            viewModel.showError("No compatible app found to share this file.")
-                        }
-                    },
-                    onOpenExport = { artifact ->
-                        try {
-                            context.startActivity(viewModel.createViewIntent(artifact))
-                        } catch (_: Exception) {
-                            viewModel.showError("No app installed to open .${artifact.format.extension} files.")
-                        }
-                    },
-                    onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) }
-                )
+                    MainTab.PREVIEW -> PreviewExportScreen(
+                        state = state,
+                        onOpenExportSheet = { viewModel.setExportSheetVisible(true) },
+                        onDismissExportSheet = { viewModel.setExportSheetVisible(false) },
+                        onExport = viewModel::exportAs,
+                        onSaveExport = { artifact ->
+                            pendingSaveArtifact = artifact
+                            saveDocLauncher.launch(artifact.fileName)
+                        },
+                        onShareExport = { artifact ->
+                            try {
+                                context.startActivity(
+                                    Intent.createChooser(viewModel.createShareIntent(artifact), "Share ${artifact.fileName}")
+                                )
+                            } catch (_: Exception) {
+                                viewModel.showError("No compatible app found to share this file.")
+                            }
+                        },
+                        onOpenExport = { artifact ->
+                            try {
+                                context.startActivity(viewModel.createViewIntent(artifact))
+                            } catch (_: Exception) {
+                                viewModel.showError("No app installed to open .${artifact.format.extension} files.")
+                            }
+                        },
+                        onGoToStudio = { viewModel.selectTab(MainTab.STUDIO) }
+                    )
+                }
             }
 
             if (state.isBusy) {
@@ -372,12 +423,12 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = EditorialPanelShape,
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        shape = ModernCardShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircularProgressIndicator(
