@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "1.5.0",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Rebuilt app UI with a flat Editorial Print Craft design using hairline dividers, tight 6-8dp corners, and zero drop shadows",
+                    "Unified light and dark palettes around warm paper, carbon ink, and terracotta accent with refined Google Sans hierarchy",
+                    "Simplified navigation with editorial underline tabs, quiet bottom bar indicator, subtle proofread dot, and top-bar Import",
+                    "Streamlined Books, Proofread, Edit, and bottom sheets to remove nested cards, duplicate titles, stat pills, and generic copy",
+                    "Replaced the fake dark Kindle tablet bezel with a clean hairline reading sheet and put print preview on a crisp proof desk"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.3.2",
                 date = "2027-01-02",
                 highlights = listOf(

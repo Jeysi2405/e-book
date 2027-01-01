@@ -3,6 +3,7 @@ package com.foliopress.app.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatAlignCenter
@@ -41,22 +40,18 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -113,8 +110,8 @@ fun EditorFormatScreen(
     val project = state.activeProject
     if (project == null) {
         EmptyManuscriptPlaceholder(
-            title = "Nothing to Edit",
-            subtitle = "Open a manuscript in Books to write chapters and customize your book typography.",
+            title = "No manuscript open",
+            subtitle = "Open a manuscript in Books to edit chapters and adjust your book layout.",
             onAction = onGoToStudio
         )
         return
@@ -124,31 +121,19 @@ fun EditorFormatScreen(
     val subTab = EditorSubTab.entries.getOrElse(subTabIndex) { EditorSubTab.MANUSCRIPT }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                EditorSubTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = subTab == tab,
-                        onClick = { subTabIndex = index },
-                        shape = SegmentedButtonDefaults.itemShape(index, EditorSubTab.entries.size)
-                    ) {
-                        Text(tab.label, style = MaterialTheme.typography.labelLarge)
-                    }
+        EditorialUnderlineTabBar(
+            tabs = EditorSubTab.entries.map { it.label },
+            selectedIndex = subTabIndex,
+            onSelect = { subTabIndex = it },
+            trailing = {
+                IconButton(onClick = onUndo, enabled = state.canUndo) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+                }
+                IconButton(onClick = onRedo, enabled = state.canRedo) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
                 }
             }
-            IconButton(onClick = onUndo, enabled = state.canUndo) {
-                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
-            }
-            IconButton(onClick = onRedo, enabled = state.canRedo) {
-                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
-            }
-        }
+        )
 
         when (subTab) {
             EditorSubTab.MANUSCRIPT -> ManuscriptTextEditor(
@@ -211,135 +196,147 @@ private fun ManuscriptTextEditor(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(bottom = 32.dp)
     ) {
-        // Single Clean Chapter Picker Bar
-        item(key = "chapter_picker") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
-            ) {
+        // Quiet Inline Chapter Bar directly on warm paper
+        item(key = "chapter_bar") {
+            Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showChapterSheet = true }
-                        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                        .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "CHAPTER ${safeIndex + 1} OF ${project.chapters.size}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = chapter.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Switch chapters",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    IconButton(onClick = { editingChapterHeader = true }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit chapter heading")
-                    }
-                }
-            }
-        }
-
-        // Paper-Style Chapter Sheet (Tap any block to edit)
-        item(key = "chapter_paper") {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Column(
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingChapterHeader = true }
-                            .padding(bottom = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .clip(EditorialControlShape)
+                            .clickable { showChapterSheet = true }
+                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = chapter.title,
-                            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = displayFont),
-                            textAlign = TextAlign.Center
+                            text = "Ch. ${safeIndex + 1} of ${project.chapters.size}  ·  Chapters",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        if (chapter.subtitle.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = chapter.subtitle,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = displayFont,
-                                    fontStyle = FontStyle.Italic
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "Switch chapters",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
+                    TextButton(
+                        onClick = { editingChapterHeader = true },
+                        shape = EditorialControlShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Edit heading",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                EditorialHairline()
+            }
+        }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(bottom = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
+        // Seamless Warm-Paper Chapter Flow (Tap heading or any block to edit)
+        item(key = "chapter_heading") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { editingChapterHeader = true }
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = chapter.title,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFamily = displayFont),
+                    textAlign = TextAlign.Center
+                )
+                if (chapter.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = chapter.subtitle,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = displayFont,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+            }
+        }
 
-                    chapter.blocks.forEachIndexed { idx, block ->
-                        ManuscriptBlockRow(
-                            block = block,
-                            displayFont = displayFont,
-                            sceneBreakSymbol = project.formatSettings.sceneBreakSymbol,
-                            onClick = { editingBlockId = block.id }
-                        )
-                        if (idx < chapter.blocks.lastIndex) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                        }
-                    }
+        item(key = "chapter_blocks") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                chapter.blocks.forEach { block ->
+                    ManuscriptBlockRow(
+                        block = block,
+                        displayFont = displayFont,
+                        sceneBreakSymbol = project.formatSettings.sceneBreakSymbol,
+                        onClick = { editingBlockId = block.id }
+                    )
                 }
             }
         }
 
-        // Quiet Add-Block Actions
+        // Minimal Inline Add-Block Row
         item(key = "add_block_row") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.PARAGRAPH) },
-                    modifier = Modifier.weight(1.2f),
-                    shape = RoundedCornerShape(12.dp)
+            Column(modifier = Modifier.padding(top = 20.dp)) {
+                EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Paragraph")
-                }
-                OutlinedButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.SUBHEADING) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("+ Subhead")
-                }
-                OutlinedButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.SCENE_BREAK) },
-                    modifier = Modifier.weight(0.9f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("+ Break")
+                    TextButton(
+                        onClick = { onAddBlock(safeIndex, null, BlockType.PARAGRAPH) },
+                        shape = EditorialControlShape
+                    ) {
+                        Text("+ Paragraph", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    TextButton(
+                        onClick = { onAddBlock(safeIndex, null, BlockType.SUBHEADING) },
+                        shape = EditorialControlShape
+                    ) {
+                        Text("+ Subheading", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    TextButton(
+                        onClick = { onAddBlock(safeIndex, null, BlockType.SCENE_BREAK) },
+                        shape = EditorialControlShape
+                    ) {
+                        Text("+ Break", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -347,89 +344,107 @@ private fun ManuscriptTextEditor(
 
     // Chapter Manager Bottom Sheet
     if (showChapterSheet) {
-        ModalBottomSheet(onDismissRequest = { showChapterSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showChapterSheet = false },
+            shape = EditorialSheetShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            dragHandle = { EditorialDragHandle() }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(bottom = 24.dp)
             ) {
-                Text("Chapters (${project.chapters.size})", style = MaterialTheme.typography.headlineSmall)
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Chapters (${project.chapters.size})",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+                EditorialHairline()
 
                 project.chapters.forEachIndexed { idx, ch ->
                     val isCurrent = idx == safeIndex
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isCurrent) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
                             .clickable {
                                 onSelectChapter(idx)
                                 showChapterSheet = false
                             }
+                            .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ch.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                .width(2.5.dp)
+                                .fillMaxHeight()
+                                .background(
+                                    if (isCurrent) MaterialTheme.colorScheme.primary else Color.Transparent
                                 )
-                                Text(
-                                    text = "${ch.blocks.size} blocks",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ch.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isCurrent) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onBackground
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${ch.blocks.size} blocks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (idx > 0) {
+                            IconButton(onClick = { onMoveChapter(idx, -1) }) {
+                                Icon(Icons.Filled.ArrowUpward, contentDescription = "Move chapter up")
+                            }
+                        }
+                        if (idx < project.chapters.lastIndex) {
+                            IconButton(onClick = { onMoveChapter(idx, 1) }) {
+                                Icon(Icons.Filled.ArrowDownward, contentDescription = "Move chapter down")
+                            }
+                        }
+                        if (project.chapters.size > 1) {
+                            IconButton(onClick = { pendingDeleteChapterIdx = idx }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Delete chapter",
+                                    tint = MaterialTheme.colorScheme.error
                                 )
-                            }
-                            if (idx > 0) {
-                                IconButton(onClick = { onMoveChapter(idx, -1) }) {
-                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Move chapter up")
-                                }
-                            }
-                            if (idx < project.chapters.lastIndex) {
-                                IconButton(onClick = { onMoveChapter(idx, 1) }) {
-                                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Move chapter down")
-                                }
-                            }
-                            if (project.chapters.size > 1) {
-                                IconButton(onClick = { pendingDeleteChapterIdx = idx }) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = "Delete chapter",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
                             }
                         }
                     }
+                    if (idx < project.chapters.lastIndex) {
+                        EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = {
                         onAddChapter()
                         showChapterSheet = false
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = EditorialControlShape,
+                    contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Chapter")
+                    Text("Add chapter")
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -440,7 +455,9 @@ private fun ManuscriptTextEditor(
         var subDraft by rememberSaveable(chapter.id) { mutableStateOf(chapter.subtitle) }
         AlertDialog(
             onDismissRequest = { editingChapterHeader = false },
-            title = { Text("Chapter Heading") },
+            shape = EditorialPanelShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text("Chapter heading", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -448,6 +465,7 @@ private fun ManuscriptTextEditor(
                         onValueChange = { titleDraft = it },
                         label = { Text("Title") },
                         singleLine = true,
+                        shape = EditorialControlShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -455,20 +473,29 @@ private fun ManuscriptTextEditor(
                         onValueChange = { subDraft = it },
                         label = { Text("Subtitle (optional)") },
                         singleLine = true,
+                        shape = EditorialControlShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    onUpdateChapterHeader(safeIndex, titleDraft.trim(), subDraft.trim())
-                    editingChapterHeader = false
-                }) {
+                Button(
+                    onClick = {
+                        onUpdateChapterHeader(safeIndex, titleDraft.trim(), subDraft.trim())
+                        editingChapterHeader = false
+                    },
+                    shape = EditorialControlShape
+                ) {
                     Text("Save")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editingChapterHeader = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { editingChapterHeader = false },
+                    shape = EditorialControlShape
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -480,25 +507,30 @@ private fun ManuscriptTextEditor(
         var typeDraftName by rememberSaveable(blk.id) { mutableStateOf(blk.type.name) }
         val typeDraft = BlockType.entries.firstOrNull { it.name == typeDraftName } ?: blk.type
 
-        ModalBottomSheet(onDismissRequest = { editingBlockId = null }) {
+        ModalBottomSheet(
+            onDismissRequest = { editingBlockId = null },
+            shape = EditorialSheetShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            dragHandle = { EditorialDragHandle() }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Edit Block", style = MaterialTheme.typography.headlineSmall)
+                Text("Edit block", style = MaterialTheme.typography.headlineSmall)
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BlockType.entries.forEach { bt ->
-                        FilterChip(
+                        EditorialTagChip(
+                            label = bt.label,
                             selected = typeDraft == bt,
-                            onClick = { typeDraftName = bt.name },
-                            label = { Text(bt.label) }
+                            onClick = { typeDraftName = bt.name }
                         )
                     }
                 }
@@ -510,12 +542,14 @@ private fun ManuscriptTextEditor(
                         label = { Text("Text") },
                         minLines = 5,
                         maxLines = 12,
+                        shape = EditorialControlShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                        shape = EditorialControlShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
                             text = "Renders as centered \"${project.formatSettings.sceneBreakSymbol}\".",
@@ -536,7 +570,8 @@ private fun ManuscriptTextEditor(
                     OutlinedButton(
                         onClick = { editingBlockId = null },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = EditorialControlShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Text("Cancel")
                     }
@@ -546,13 +581,13 @@ private fun ManuscriptTextEditor(
                             editingBlockId = null
                         },
                         modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = EditorialControlShape
                     ) {
                         Text("Save")
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                EditorialHairline()
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -563,11 +598,12 @@ private fun ManuscriptTextEditor(
                         onClick = {
                             onAddBlock(safeIndex, blk.id, BlockType.PARAGRAPH)
                             editingBlockId = null
-                        }
+                        },
+                        shape = EditorialControlShape
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Insert Below")
+                        Text("Insert below")
                     }
                     Row {
                         IconButton(
@@ -608,19 +644,35 @@ private fun ManuscriptTextEditor(
         val chTitle = project.chapters.getOrNull(delIdx)?.title ?: "this chapter"
         AlertDialog(
             onDismissRequest = { pendingDeleteChapterIdx = null },
-            title = { Text("Delete chapter?") },
-            text = { Text("Remove \"$chTitle\" from this manuscript? You can undo right after.") },
+            shape = EditorialPanelShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text("Delete chapter?", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = "Remove \"$chTitle\" from this manuscript? You can undo right after.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
-                Button(onClick = {
-                    onDeleteChapter(delIdx)
-                    pendingDeleteChapterIdx = null
-                    showChapterSheet = false
-                }) {
+                Button(
+                    onClick = {
+                        onDeleteChapter(delIdx)
+                        pendingDeleteChapterIdx = null
+                        showChapterSheet = false
+                    },
+                    shape = EditorialControlShape
+                ) {
                     Text("Delete")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteChapterIdx = null }) { Text("Cancel") }
+                TextButton(
+                    onClick = { pendingDeleteChapterIdx = null },
+                    shape = EditorialControlShape
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -629,19 +681,35 @@ private fun ManuscriptTextEditor(
     pendingDeleteBlockId?.let { delBlockId ->
         AlertDialog(
             onDismissRequest = { pendingDeleteBlockId = null },
-            title = { Text("Delete block?") },
-            text = { Text("Remove this paragraph or element from the chapter?") },
+            shape = EditorialPanelShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text("Delete block?", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = "Remove this paragraph or element from the chapter?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
-                Button(onClick = {
-                    onDeleteBlock(safeIndex, delBlockId)
-                    pendingDeleteBlockId = null
-                    editingBlockId = null
-                }) {
+                Button(
+                    onClick = {
+                        onDeleteBlock(safeIndex, delBlockId)
+                        pendingDeleteBlockId = null
+                        editingBlockId = null
+                    },
+                    shape = EditorialControlShape
+                ) {
                     Text("Delete")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteBlockId = null }) { Text("Cancel") }
+                TextButton(
+                    onClick = { pendingDeleteBlockId = null },
+                    shape = EditorialControlShape
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -657,6 +725,7 @@ private fun ManuscriptBlockRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(EditorialControlShape)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp)
     ) {
@@ -666,9 +735,9 @@ private fun ManuscriptBlockRow(
                     text = block.text.ifBlank { "(Tap to add subheading...)" },
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = displayFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     ),
-                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -676,9 +745,9 @@ private fun ManuscriptBlockRow(
                 Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     Box(
                         modifier = Modifier
-                            .width(3.dp)
+                            .width(2.dp)
                             .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
@@ -700,14 +769,16 @@ private fun ManuscriptBlockRow(
                         textAlign = TextAlign.Center
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp)
                 )
             }
             BlockType.LIST_ITEM -> {
                 Text(
-                    text = "•  ${block.text.ifBlank { "(Tap to write item...)" }}",
+                    text = "·  ${block.text.ifBlank { "(Tap to write item...)" }}",
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = displayFont),
-                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -715,7 +786,7 @@ private fun ManuscriptBlockRow(
                 Text(
                     text = block.text.ifBlank { "(Tap to write paragraph...)" },
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = displayFont),
-                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -736,7 +807,7 @@ private fun FormatAndLayoutControls(
 
     val marginsSummary = String.format(
         Locale.US,
-        "%.2f\" inner · %.2f\" outer · %.2f\" indent",
+        "%.2f\" inner  ·  %.2f\" outer  ·  %.2f\" indent",
         settings.marginInnerInches,
         settings.marginOuterInches,
         settings.firstLineIndentInches
@@ -746,147 +817,190 @@ private fun FormatAndLayoutControls(
         if (settings.includeCopyrightPage) add("Copyright")
         if (settings.includeTableOfContents) add("TOC")
         if (settings.showPageNumbers) add("Pages")
-    }.joinToString(" · ").ifBlank { "Minimal" }
+    }.joinToString("  ·  ").ifBlank { "Minimal" }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(bottom = 36.dp)
     ) {
-        // 1. Publishing Presets (Always visible)
+        // 1. Publishing Presets (Compact hairline-bordered tiles)
         item(key = "presets") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(top = 16.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Preset",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PublishingPreset.entries.forEach { preset ->
                         val selected = settings.preset == preset
                         Surface(
                             modifier = Modifier
-                                .width(148.dp)
+                                .width(142.dp)
+                                .clip(EditorialControlShape)
                                 .clickable { onApplyPreset(preset) },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = EditorialControlShape,
                             color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                Color.Transparent
                             },
-                            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                            shadowElevation = if (selected) 0.dp else 1.dp
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                }
+                            )
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
                                     text = preset.shortLabel,
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onBackground
+                                    }
                                 )
                                 Text(
                                     text = preset.trimSummary,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
             }
+            EditorialHairline()
         }
 
-        // 2. Typography Essentials (Always visible)
+        // 2. Typography Specification
         item(key = "typography") {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(
+                Text(
+                    text = "Typography",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BookFontFamily.entries.forEach { family ->
+                        val specimenFont = when (family) {
+                            BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
+                            BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
+                            BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
+                        }
+                        EditorialTagChip(
+                            label = family.displayName,
+                            selected = settings.fontFamily == family,
+                            onClick = { onUpdateFormat { it.copy(fontFamily = family) } },
+                            fontFamily = specimenFont
+                        )
+                    }
+                }
+
+                // Flat Hairline Alignment Bar
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .height(40.dp)
+                        .clip(EditorialControlShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, EditorialControlShape)
                 ) {
-                    Text("Typography", style = MaterialTheme.typography.titleMedium)
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        BookFontFamily.entries.forEach { family ->
-                            FilterChip(
-                                selected = settings.fontFamily == family,
-                                onClick = { onUpdateFormat { it.copy(fontFamily = family) } },
-                                label = {
-                                    Text(
-                                        text = family.displayName,
-                                        fontFamily = when (family) {
-                                            BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-                                            BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
-                                            BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
-                                        }
-                                    )
+                    BookTextAlignment.entries.forEachIndexed { idx, align ->
+                        val selected = settings.textAlignment == align
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
+                                .clickable { onUpdateFormat { it.copy(textAlignment = align) } },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when (align) {
+                                    BookTextAlignment.JUSTIFIED -> Icons.Filled.FormatAlignJustify
+                                    BookTextAlignment.LEFT -> Icons.AutoMirrored.Filled.FormatAlignLeft
+                                    BookTextAlignment.CENTER -> Icons.Filled.FormatAlignCenter
+                                    BookTextAlignment.RIGHT -> Icons.AutoMirrored.Filled.FormatAlignRight
+                                },
+                                contentDescription = align.label,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                             )
                         }
-                    }
-
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        BookTextAlignment.entries.forEachIndexed { idx, align ->
-                            SegmentedButton(
-                                selected = settings.textAlignment == align,
-                                onClick = { onUpdateFormat { it.copy(textAlignment = align) } },
-                                shape = SegmentedButtonDefaults.itemShape(idx, BookTextAlignment.entries.size),
-                                icon = {}
-                            ) {
-                                Icon(
-                                    imageVector = when (align) {
-                                        BookTextAlignment.JUSTIFIED -> Icons.Filled.FormatAlignJustify
-                                        BookTextAlignment.LEFT -> Icons.AutoMirrored.Filled.FormatAlignLeft
-                                        BookTextAlignment.CENTER -> Icons.Filled.FormatAlignCenter
-                                        BookTextAlignment.RIGHT -> Icons.AutoMirrored.Filled.FormatAlignRight
-                                    },
-                                    contentDescription = align.label,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                        if (idx < BookTextAlignment.entries.lastIndex) {
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outline
+                            )
                         }
                     }
-
-                    LabeledSlider(
-                        label = "Font Size",
-                        valueText = String.format(Locale.US, "%.1f pt", settings.fontSizePt),
-                        value = settings.fontSizePt,
-                        range = 9f..16f,
-                        onChange = { v -> onPreviewFormat { it.copy(fontSizePt = (v * 2f).roundToInt() / 2f) } },
-                        onChangeFinished = onCommitFormatDrag
-                    )
-
-                    LabeledSlider(
-                        label = "Line Spacing",
-                        valueText = String.format(Locale.US, "%.2f×", settings.lineSpacing),
-                        value = settings.lineSpacing,
-                        range = 1.0f..2.2f,
-                        onChange = { v -> onPreviewFormat { it.copy(lineSpacing = (v * 20f).roundToInt() / 20f) } },
-                        onChangeFinished = onCommitFormatDrag
-                    )
                 }
+
+                LabeledSlider(
+                    label = "Font size",
+                    valueText = String.format(Locale.US, "%.1f pt", settings.fontSizePt),
+                    value = settings.fontSizePt,
+                    range = 9f..16f,
+                    onChange = { v -> onPreviewFormat { it.copy(fontSizePt = (v * 2f).roundToInt() / 2f) } },
+                    onChangeFinished = onCommitFormatDrag
+                )
+
+                LabeledSlider(
+                    label = "Line spacing",
+                    valueText = String.format(Locale.US, "%.2f×", settings.lineSpacing),
+                    value = settings.lineSpacing,
+                    range = 1.0f..2.2f,
+                    onChange = { v -> onPreviewFormat { it.copy(lineSpacing = (v * 20f).roundToInt() / 20f) } },
+                    onChangeFinished = onCommitFormatDrag
+                )
             }
+            EditorialHairline()
         }
 
-        // 3. Expandable Margins & Indentation
+        // 3. Collapsible Margins & Indentation (Flat on paper)
         item(key = "margins_accordion") {
-            ExpandableSettingsSection(
-                title = "Margins & Indentation",
+            EditorialExpandableSection(
+                title = "Margins & indentation",
                 summary = marginsSummary,
                 expanded = showMargins,
                 onToggle = { showMargins = !showMargins }
@@ -897,7 +1011,7 @@ private fun FormatAndLayoutControls(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 LabeledSlider(
-                    label = "Inner / Gutter Margin",
+                    label = "Inner / gutter margin",
                     valueText = String.format(Locale.US, "%.2f in", settings.marginInnerInches),
                     value = settings.marginInnerInches,
                     range = 0.25f..1.50f,
@@ -905,7 +1019,7 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 LabeledSlider(
-                    label = "Outer Margin",
+                    label = "Outer margin",
                     valueText = String.format(Locale.US, "%.2f in", settings.marginOuterInches),
                     value = settings.marginOuterInches,
                     range = 0.25f..1.50f,
@@ -913,7 +1027,7 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 LabeledSlider(
-                    label = "Top Margin",
+                    label = "Top margin",
                     valueText = String.format(Locale.US, "%.2f in", settings.marginTopInches),
                     value = settings.marginTopInches,
                     range = 0.30f..1.50f,
@@ -921,7 +1035,7 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 LabeledSlider(
-                    label = "Bottom Margin",
+                    label = "Bottom margin",
                     valueText = String.format(Locale.US, "%.2f in", settings.marginBottomInches),
                     value = settings.marginBottomInches,
                     range = 0.30f..1.50f,
@@ -929,7 +1043,7 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 LabeledSlider(
-                    label = "First-Line Indent",
+                    label = "First-line indent",
                     valueText = String.format(Locale.US, "%.2f in", settings.firstLineIndentInches),
                     value = settings.firstLineIndentInches,
                     range = 0.0f..0.60f,
@@ -937,7 +1051,7 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 LabeledSlider(
-                    label = "Paragraph Spacing",
+                    label = "Paragraph spacing",
                     valueText = String.format(Locale.US, "%.0f pt", settings.paragraphSpacingPt),
                     value = settings.paragraphSpacingPt,
                     range = 0f..14f,
@@ -945,133 +1059,139 @@ private fun FormatAndLayoutControls(
                     onChangeFinished = onCommitFormatDrag
                 )
                 SettingToggleRow(
-                    title = "Mirror Margins",
-                    subtitle = "Swap inner/outer gutters on odd & even print pages",
+                    title = "Mirror margins",
+                    subtitle = "Swap inner and outer gutters on odd and even print pages",
                     checked = settings.mirrorMargins,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(mirrorMargins = c) } }
                 )
                 SettingToggleRow(
-                    title = "No Indent on Opening Paragraph",
-                    subtitle = "Flush-left first paragraph after headings and breaks",
+                    title = "Flush opening paragraph",
+                    subtitle = "Remove first-line indent right after headings and breaks",
                     checked = settings.noIndentFirstParagraph,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(noIndentFirstParagraph = c) } }
                 )
             }
+            EditorialHairline()
         }
 
-        // 4. Expandable Book Structure & Extras
+        // 4. Collapsible Book Structure & Front Matter (Flat on paper)
         item(key = "structure_accordion") {
-            ExpandableSettingsSection(
-                title = "Book Structure & Front Matter",
+            EditorialExpandableSection(
+                title = "Book structure & front matter",
                 summary = structureSummary,
                 expanded = showStructure,
                 onToggle = { showStructure = !showStructure }
             ) {
                 SettingToggleRow(
-                    title = "Title Page",
+                    title = "Title page",
                     subtitle = "Book title, author, and publisher page",
                     checked = settings.includeTitlePage,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeTitlePage = c) } }
                 )
                 SettingToggleRow(
-                    title = "Copyright Page",
+                    title = "Copyright page",
                     subtitle = "Publishing rights and ISBN notice",
                     checked = settings.includeCopyrightPage,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeCopyrightPage = c) } }
                 )
                 SettingToggleRow(
-                    title = "Table of Contents",
-                    subtitle = "Hyperlinked EPUB TOC and print contents page",
+                    title = "Table of contents",
+                    subtitle = "Hyperlinked EPUB contents and print contents page",
                     checked = settings.includeTableOfContents,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeTableOfContents = c) } }
                 )
                 SettingToggleRow(
-                    title = "Running Headers",
+                    title = "Running headers",
                     subtitle = "Title and chapter headers on body pages",
                     checked = settings.showRunningHeaders,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(showRunningHeaders = c) } }
                 )
                 SettingToggleRow(
-                    title = "Page Numbers",
+                    title = "Page numbers",
                     subtitle = "Centered footer numbering on print pages",
                     checked = settings.showPageNumbers,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(showPageNumbers = c) } }
                 )
                 SettingToggleRow(
-                    title = "Smart Book Typography",
-                    subtitle = "Curly quotes, em-dashes, and ellipses",
+                    title = "Smart typography",
+                    subtitle = "Curly quotes, em dashes, and ellipses",
                     checked = settings.useSmartTypography,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(useSmartTypography = c) } }
                 )
                 SettingToggleRow(
-                    title = "Chapter Drop Caps (EPUB)",
-                    subtitle = "Decorative opening letter in e-books",
+                    title = "Chapter drop caps (EPUB)",
+                    subtitle = "Opening letter styling in reflowable e-books",
                     checked = settings.useDropCaps,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(useDropCaps = c) } }
                 )
 
-                Text("Scene Break Ornament", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Scene break ornament",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("* * *", "#", "§", "—").forEach { sym ->
-                        FilterChip(
+                        EditorialTagChip(
+                            label = sym,
                             selected = settings.sceneBreakSymbol == sym,
-                            onClick = { onUpdateFormat { it.copy(sceneBreakSymbol = sym) } },
-                            label = { Text(sym) }
+                            onClick = { onUpdateFormat { it.copy(sceneBreakSymbol = sym) } }
                         )
                     }
                 }
             }
+            EditorialHairline()
         }
     }
 }
 
 @Composable
-private fun ExpandableSettingsSection(
+private fun EditorialExpandableSection(
     title: String,
     summary: String,
     expanded: Boolean,
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    content()
-                }
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                content()
             }
         }
     }
@@ -1135,7 +1255,11 @@ private fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

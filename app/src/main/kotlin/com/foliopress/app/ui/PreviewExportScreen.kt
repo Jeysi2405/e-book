@@ -40,16 +40,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -97,10 +91,16 @@ private enum class PreviewMode(val label: String) {
     KINDLE_EBOOK("Kindle")
 }
 
-private enum class KindleTheme(val label: String, val bg: Color, val fg: Color, val muted: Color) {
-    PAPERWHITE("Paperwhite", Color(0xFFFAF9F5), Color(0xFF1A1A1A), Color(0xFF6B6B6B)),
-    SEPIA("Sepia", Color(0xFFF3E9D2), Color(0xFF3A2E20), Color(0xFF7B6A55)),
-    NIGHT("Night", Color(0xFF141619), Color(0xFFE6E2DA), Color(0xFF9198A4))
+private enum class KindleTheme(
+    val label: String,
+    val bg: Color,
+    val fg: Color,
+    val muted: Color,
+    val border: Color
+) {
+    PAPERWHITE("Paperwhite", Color(0xFFFAF9F5), Color(0xFF1A1917), Color(0xFF6B6760), Color(0xFFDCD5C9)),
+    SEPIA("Sepia", Color(0xFFF2E8D3), Color(0xFF3A2E20), Color(0xFF7A6955), Color(0xFFD5C4A6)),
+    NIGHT("Night", Color(0xFF161513), Color(0xFFE7E2DA), Color(0xFF979087), Color(0xFF322D28))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,7 +118,7 @@ fun PreviewExportScreen(
     val project = state.activeProject
     if (project == null) {
         EmptyManuscriptPlaceholder(
-            title = "Nothing to Export",
+            title = "No manuscript open",
             subtitle = "Open a manuscript in Books to preview print pages, Kindle layout, and export EPUB, PDF, or DOCX.",
             onAction = onGoToStudio
         )
@@ -144,30 +144,12 @@ fun PreviewExportScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Minimal Preview Mode Header
-        item(key = "mode_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                    PreviewMode.entries.forEachIndexed { idx, mode ->
-                        SegmentedButton(
-                            selected = previewMode == mode,
-                            onClick = { previewModeIdx = idx },
-                            shape = SegmentedButtonDefaults.itemShape(idx, PreviewMode.entries.size)
-                        ) {
-                            Text(mode.label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-
+    Column(modifier = Modifier.fillMaxSize()) {
+        EditorialUnderlineTabBar(
+            tabs = PreviewMode.entries.map { it.label },
+            selectedIndex = previewModeIdx,
+            onSelect = { previewModeIdx = it },
+            trailing = {
                 if (previewMode == PreviewMode.PRINT_PAGE) {
                     IconButton(onClick = { showMarginGuides = !showMarginGuides }) {
                         Icon(
@@ -177,12 +159,12 @@ fun PreviewExportScreen(
                         )
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         KindleTheme.entries.forEachIndexed { idx, t ->
                             val selected = kindleTheme == t
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .clickable { kindleThemeIdx = idx }
                                     .semantics { contentDescription = "${t.label} theme" },
@@ -190,11 +172,11 @@ fun PreviewExportScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(18.dp)
                                         .clip(CircleShape)
                                         .background(t.bg)
                                         .border(
-                                            width = if (selected) 2.5.dp else 1.dp,
+                                            width = if (selected) 2.dp else 1.dp,
                                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                             shape = CircleShape
                                         )
@@ -204,37 +186,42 @@ fun PreviewExportScreen(
                     }
                 }
             }
-        }
+        )
 
-        // Hero Preview Surface (Print Book or Kindle E-Reader)
-        item(key = "preview_hero") {
-            if (previewMode == PreviewMode.PRINT_PAGE && currentPage != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PrintBookPageCanvas(
-                            page = currentPage,
-                            fontFamily = project.formatSettings.fontFamily,
-                            showMarginGuides = showMarginGuides,
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        ) {
+            // Print Proof Desk or Clean Kindle Reading Sheet
+            item(key = "preview_stage") {
+                if (previewMode == PreviewMode.PRINT_PAGE && currentPage != null) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.92f)
-                                .aspectRatio((currentPage.pageWidthPt / currentPage.pageHeightPt).coerceIn(0.55f, 0.85f))
-                                .shadow(6.dp, RoundedCornerShape(6.dp))
-                        )
-                    }
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 16.dp)
+                                .clip(EditorialPanelShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, EditorialPanelShape)
+                                .padding(horizontal = 18.dp, vertical = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PrintBookPageCanvas(
+                                page = currentPage,
+                                fontFamily = project.formatSettings.fontFamily,
+                                showMarginGuides = showMarginGuides,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.92f)
+                                    .aspectRatio((currentPage.pageWidthPt / currentPage.pageHeightPt).coerceIn(0.55f, 0.85f))
+                                    .border(1.dp, Color(0xFFCBC1B1), RoundedCornerShape(2.dp))
+                            )
+                        }
 
-                    // Clean Compact Page Stepper + Section Jump Dropdown
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 1.dp
-                    ) {
+                        // Minimal Flat Page Stepper + Section Jump Menu
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -248,9 +235,9 @@ fun PreviewExportScreen(
                             Box {
                                 Column(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(EditorialControlShape)
                                         .clickable(enabled = jumpTargets.isNotEmpty()) { jumpMenuOpen = true }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -298,35 +285,31 @@ fun PreviewExportScreen(
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page")
                             }
                         }
-                    }
-                }
-            } else {
-                KindleReaderPreviewCard(
-                    project = project,
-                    theme = kindleTheme,
-                    selectedChapterIdx = kindleChapterIdx,
-                    onSelectChapter = { kindleChapterIdx = it }
-                )
-            }
-        }
 
-        // Focused Publish & Export Card
-        item(key = "export_bar") {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
-            ) {
+                        EditorialHairline()
+                    }
+                } else {
+                    KindleReaderSheet(
+                        project = project,
+                        theme = kindleTheme,
+                        selectedChapterIdx = kindleChapterIdx,
+                        onSelectChapter = { kindleChapterIdx = it }
+                    )
+                }
+            }
+
+            // Flat Editorial Export Section (Single latest-export location)
+            item(key = "export_footer") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Export Book", style = MaterialTheme.typography.titleMedium)
+                        Text("Export", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${project.formatSettings.preset.displayName} · Recommended: ${recommendedFormat.extension.uppercase()}",
+                            text = "${project.formatSettings.preset.displayName}  ·  Recommended: ${recommendedFormat.extension.uppercase()}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -339,7 +322,7 @@ fun PreviewExportScreen(
                         Button(
                             onClick = { onExport(recommendedFormat) },
                             modifier = Modifier.weight(1.35f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = EditorialControlShape,
                             contentPadding = PaddingValues(vertical = 13.dp)
                         ) {
                             Text("Export ${recommendedFormat.extension.uppercase()}")
@@ -347,30 +330,44 @@ fun PreviewExportScreen(
                         OutlinedButton(
                             onClick = onOpenExportSheet,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = EditorialControlShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             contentPadding = PaddingValues(vertical = 13.dp)
                         ) {
-                            Text("All Formats")
+                            Text("All formats")
                         }
                     }
 
                     state.lastExport?.let { artifact ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        EditorialHairline()
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Latest export",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                                 Text(
                                     text = artifact.fileName,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${formatBytes(artifact.fileSizeBytes)} · ${artifact.pageCountEstimate} pages",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "${formatBytes(artifact.fileSizeBytes)}  ·  ${artifact.pageCountEstimate} pages",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -392,69 +389,26 @@ fun PreviewExportScreen(
         }
     }
 
-    // Export Options & Ready Artifact Bottom Sheet
+    // Hairline-Divided Export Formats Sheet
     if (state.showExportSheet) {
-        ModalBottomSheet(onDismissRequest = onDismissExportSheet) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissExportSheet,
+            shape = EditorialSheetShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            dragHandle = { EditorialDragHandle() }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(bottom = 26.dp)
             ) {
-                Text("Export Formats", style = MaterialTheme.typography.headlineSmall)
-
-                state.lastExport?.let { artifact ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Column {
-                                Text("Ready to Share", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                                Text(artifact.fileName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = "${formatBytes(artifact.fileSizeBytes)} · ${artifact.pageCountEstimate} pages",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = { onSaveExport(artifact) },
-                                    modifier = Modifier.weight(1.2f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Save")
-                                }
-                                OutlinedButton(
-                                    onClick = { onShareExport(artifact) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text("Share")
-                                }
-                                OutlinedButton(
-                                    onClick = { onOpenExport(artifact) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text("Open")
-                                }
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = "Export formats",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+                EditorialHairline()
 
                 ExportFormatRow(
                     format = ExportFormat.EPUB,
@@ -462,20 +416,20 @@ fun PreviewExportScreen(
                     recommended = recommendedFormat == ExportFormat.EPUB,
                     onExport = { onExport(ExportFormat.EPUB) }
                 )
+                EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
                 ExportFormatRow(
                     format = ExportFormat.PRINT_PDF,
                     icon = Icons.Filled.PictureAsPdf,
                     recommended = recommendedFormat == ExportFormat.PRINT_PDF,
                     onExport = { onExport(ExportFormat.PRINT_PDF) }
                 )
+                EditorialHairline(modifier = Modifier.padding(horizontal = 20.dp))
                 ExportFormatRow(
                     format = ExportFormat.FORMATTED_DOCX,
                     icon = Icons.Filled.Description,
                     recommended = recommendedFormat == ExportFormat.FORMATTED_DOCX,
                     onExport = { onExport(ExportFormat.FORMATTED_DOCX) }
                 )
-
-                Spacer(modifier = Modifier.height(18.dp))
             }
         }
     }
@@ -514,7 +468,7 @@ private fun PrintBookPageCanvas(
     }
 
     Canvas(
-        modifier = modifier.background(Color(0xFFFFFDF8), RoundedCornerShape(6.dp))
+        modifier = modifier.background(Color(0xFFFFFDF8), RoundedCornerShape(2.dp))
     ) {
         val scale = size.width / page.pageWidthPt
 
@@ -547,7 +501,7 @@ private fun PrintBookPageCanvas(
 }
 
 @Composable
-private fun KindleReaderPreviewCard(
+private fun KindleReaderSheet(
     project: ManuscriptProject,
     theme: KindleTheme,
     selectedChapterIdx: Int,
@@ -572,185 +526,176 @@ private fun KindleReaderPreviewCard(
     val lineHeightSp = ((cfg.fontSizePt + 2.5f) * cfg.lineSpacing).sp
     val indentSp = (cfg.firstLineIndentInches * 54f).sp
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF1E2127),
-            shadowElevation = 4.dp
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            shape = EditorialControlShape,
+            color = theme.bg,
+            border = BorderStroke(1.dp, theme.border)
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = theme.bg
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 22.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy((cfg.paragraphSpacingPt.coerceAtLeast(6f)).dp)
-                    ) {
-                        Text(
-                            text = project.metadata.title.uppercase(),
-                            fontFamily = GoogleSansFontFamily,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                            color = theme.muted,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = chapter.title,
-                            fontFamily = fontFamily,
-                            fontSize = (cfg.fontSizePt + 7f).sp,
-                            fontWeight = FontWeight.Bold,
-                            color = theme.fg,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (chapter.subtitle.isNotBlank()) {
-                            Text(
-                                text = chapter.subtitle,
-                                fontFamily = fontFamily,
-                                fontSize = (cfg.fontSizePt + 0.5f).sp,
-                                fontStyle = FontStyle.Italic,
-                                color = theme.muted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy((cfg.paragraphSpacingPt.coerceAtLeast(6f)).dp)
+            ) {
+                Text(
+                    text = project.metadata.title,
+                    fontFamily = GoogleSansFontFamily,
+                    fontSize = 11.sp,
+                    color = theme.muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = chapter.title,
+                    fontFamily = fontFamily,
+                    fontSize = (cfg.fontSizePt + 7f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = theme.fg,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (chapter.subtitle.isNotBlank()) {
+                    Text(
+                        text = chapter.subtitle,
+                        fontFamily = fontFamily,
+                        fontSize = (cfg.fontSizePt + 0.5f).sp,
+                        fontStyle = FontStyle.Italic,
+                        color = theme.muted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
 
-                        var firstPara = true
-                        chapter.blocks.forEach { block ->
-                            when (block.type) {
-                                BlockType.PARAGRAPH -> {
-                                    val trimmed = block.text.trim()
-                                    if (trimmed.isNotEmpty()) {
-                                        val firstLineIndent = if (firstPara && cfg.noIndentFirstParagraph) 0.sp else indentSp
-                                        Text(
-                                            text = trimmed,
-                                            style = MaterialTheme.typography.bodyLarge.copy(
-                                                fontFamily = fontFamily,
-                                                fontSize = bodySp,
-                                                lineHeight = lineHeightSp,
-                                                color = theme.fg,
-                                                textAlign = textAlign,
-                                                textIndent = TextIndent(firstLine = firstLineIndent)
-                                            ),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        firstPara = false
-                                    }
-                                }
-                                BlockType.SUBHEADING -> {
-                                    Text(
-                                        text = block.text.trim(),
-                                        fontFamily = fontFamily,
-                                        fontSize = (cfg.fontSizePt + 4f).sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = theme.fg,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
-                                    firstPara = true
-                                }
-                                BlockType.BLOCKQUOTE -> {
-                                    Text(
-                                        text = block.text.trim(),
-                                        fontFamily = fontFamily,
-                                        fontSize = (cfg.fontSizePt + 2f).sp,
-                                        lineHeight = lineHeightSp,
-                                        fontStyle = FontStyle.Italic,
-                                        color = theme.muted,
-                                        modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
-                                    )
-                                }
-                                BlockType.SCENE_BREAK -> {
-                                    Text(
-                                        text = cfg.sceneBreakSymbol.ifBlank { "* * *" },
-                                        fontFamily = fontFamily,
-                                        fontSize = 14.sp,
-                                        color = theme.muted,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                                    )
-                                    firstPara = true
-                                }
-                                BlockType.LIST_ITEM -> {
-                                    Text(
-                                        text = "•  ${block.text.trim()}",
+                var firstPara = true
+                chapter.blocks.forEach { block ->
+                    when (block.type) {
+                        BlockType.PARAGRAPH -> {
+                            val trimmed = block.text.trim()
+                            if (trimmed.isNotEmpty()) {
+                                val firstLineIndent = if (firstPara && cfg.noIndentFirstParagraph) 0.sp else indentSp
+                                Text(
+                                    text = trimmed,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
                                         fontFamily = fontFamily,
                                         fontSize = bodySp,
                                         lineHeight = lineHeightSp,
-                                        color = theme.fg
-                                    )
-                                }
+                                        color = theme.fg,
+                                        textAlign = textAlign,
+                                        textIndent = TextIndent(firstLine = firstLineIndent)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                firstPara = false
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        BlockType.SUBHEADING -> {
                             Text(
-                                text = "Ch ${safeChIdx + 1} of ${project.chapters.size}",
-                                fontFamily = GoogleSansFontFamily,
-                                fontSize = 10.sp,
-                                color = theme.muted
+                                text = block.text.trim(),
+                                fontFamily = fontFamily,
+                                fontSize = (cfg.fontSizePt + 4f).sp,
+                                fontWeight = FontWeight.Bold,
+                                color = theme.fg,
+                                modifier = Modifier.padding(top = 6.dp)
                             )
+                            firstPara = true
+                        }
+                        BlockType.BLOCKQUOTE -> {
                             Text(
-                                text = "${theme.label} · Reflowable",
-                                fontFamily = GoogleSansFontFamily,
-                                fontSize = 10.sp,
-                                color = theme.muted
+                                text = block.text.trim(),
+                                fontFamily = fontFamily,
+                                fontSize = (cfg.fontSizePt + 2f).sp,
+                                lineHeight = lineHeightSp,
+                                fontStyle = FontStyle.Italic,
+                                color = theme.muted,
+                                modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
+                            )
+                        }
+                        BlockType.SCENE_BREAK -> {
+                            Text(
+                                text = cfg.sceneBreakSymbol.ifBlank { "* * *" },
+                                fontFamily = fontFamily,
+                                fontSize = 14.sp,
+                                color = theme.muted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            )
+                            firstPara = true
+                        }
+                        BlockType.LIST_ITEM -> {
+                            Text(
+                                text = "·  ${block.text.trim()}",
+                                fontFamily = fontFamily,
+                                fontSize = bodySp,
+                                lineHeight = lineHeightSp,
+                                color = theme.fg
                             )
                         }
                     }
                 }
-            }
-        }
 
-        // Clean Chapter Stepper for Kindle Preview
-        if (project.chapters.size > 1) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
-            ) {
+                Spacer(modifier = Modifier.height(10.dp))
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(
-                        onClick = { onSelectChapter((safeChIdx - 1).coerceAtLeast(0)) },
-                        enabled = safeChIdx > 0
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous chapter")
-                    }
                     Text(
-                        text = chapter.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center
+                        text = "Ch. ${safeChIdx + 1} of ${project.chapters.size}",
+                        fontFamily = GoogleSansFontFamily,
+                        fontSize = 10.sp,
+                        color = theme.muted
                     )
-                    IconButton(
-                        onClick = { onSelectChapter((safeChIdx + 1).coerceAtMost(project.chapters.lastIndex)) },
-                        enabled = safeChIdx < project.chapters.lastIndex
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next chapter")
-                    }
+                    Text(
+                        text = "${theme.label} · Reflowable",
+                        fontFamily = GoogleSansFontFamily,
+                        fontSize = 10.sp,
+                        color = theme.muted
+                    )
                 }
             }
         }
+
+        if (project.chapters.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = { onSelectChapter((safeChIdx - 1).coerceAtLeast(0)) },
+                    enabled = safeChIdx > 0
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous chapter")
+                }
+                Text(
+                    text = chapter.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center
+                )
+                IconButton(
+                    onClick = { onSelectChapter((safeChIdx + 1).coerceAtMost(project.chapters.lastIndex)) },
+                    enabled = safeChIdx < project.chapters.lastIndex
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next chapter")
+                }
+            }
+        }
+
+        EditorialHairline()
     }
 }
 
@@ -761,53 +706,61 @@ private fun ExportFormatRow(
     recommended: Boolean,
     onExport: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (recommended) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = if (recommended) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(format.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (recommended) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Best Fit",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = format.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = format.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
                 )
+                if (recommended) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Recommended",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            FilledTonalButton(
+            Text(
+                text = format.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        if (recommended) {
+            Button(
                 onClick = onExport,
-                shape = RoundedCornerShape(10.dp),
+                shape = EditorialControlShape,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                Text("Build")
+                Text("Export")
+            }
+        } else {
+            OutlinedButton(
+                onClick = onExport,
+                shape = EditorialControlShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text("Export")
             }
         }
     }

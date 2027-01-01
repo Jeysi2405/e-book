@@ -10,18 +10,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -34,12 +37,8 @@ import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Spellcheck
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -61,12 +61,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foliopress.app.domain.ExportedArtifact
+import com.foliopress.app.ui.EditorialControlShape
+import com.foliopress.app.ui.EditorialHairline
+import com.foliopress.app.ui.EditorialPanelShape
 import com.foliopress.app.ui.EditorFormatScreen
 import com.foliopress.app.ui.FolioViewModel
 import com.foliopress.app.ui.ImportManuscriptSheet
@@ -172,7 +176,9 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
             Column {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     title = {
                         Column {
@@ -188,7 +194,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                             if (!subtitle.isNullOrBlank()) {
                                 Text(
                                     text = subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -197,7 +203,21 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                         }
                     },
                     actions = {
-                        if (state.activeProject != null) {
+                        if (state.activeTab == MainTab.STUDIO && state.projects.isNotEmpty()) {
+                            TextButton(
+                                onClick = { viewModel.setImportSheetVisible(true) },
+                                shape = EditorialControlShape,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Import", style = MaterialTheme.typography.labelLarge)
+                            }
+                        } else if (state.activeProject != null && state.activeTab != MainTab.STUDIO) {
                             IconButton(onClick = { viewModel.setMetadataSheetVisible(true) }) {
                                 Icon(Icons.Filled.Info, contentDescription = "Book info")
                             }
@@ -207,26 +227,14 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                         }
                     }
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        },
-        floatingActionButton = {
-            if (state.activeTab == MainTab.STUDIO && state.projects.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { viewModel.setImportSheetVisible(true) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(16.dp),
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Import") }
-                )
+                EditorialHairline()
             }
         },
         bottomBar = {
             Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                EditorialHairline()
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     tonalElevation = 0.dp
                 ) {
                     MainTab.entries.forEach { tab ->
@@ -243,24 +251,24 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                indicatorColor = Color.Transparent,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
                             label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                             icon = {
-                                if (tab == MainTab.PROOFREAD && state.analysis.issues.isNotEmpty()) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge {
-                                                Text(state.analysis.issues.size.coerceAtMost(99).toString())
-                                            }
-                                        }
-                                    ) {
-                                        Icon(icon, contentDescription = tab.label)
-                                    }
-                                } else {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(icon, contentDescription = tab.label)
+                                    if (tab == MainTab.PROOFREAD && state.analysis.issues.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 4.dp, y = (-2).dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
                                 }
                             }
                         )
@@ -355,7 +363,7 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.32f))
+                        .background(Color.Black.copy(alpha = 0.28f))
                         .clickable(
                             interactionSource = blockInteraction,
                             indication = null,
@@ -364,15 +372,18 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 6.dp
+                        shape = EditorialPanelShape,
+                        color = MaterialTheme.colorScheme.background,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.8.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.2.dp
+                            )
                             Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = state.busyMessage.ifBlank { "Working..." },

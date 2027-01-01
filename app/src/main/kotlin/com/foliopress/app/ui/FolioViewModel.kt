@@ -692,7 +692,7 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                             isBusy = false,
                             busyMessage = "",
                             lastExport = artifact,
-                            showExportSheet = true,
+                            showExportSheet = false,
                             statusBanner = "Ready: ${artifact.fileName}"
                         )
                     }
