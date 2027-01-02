@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -80,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -305,24 +308,37 @@ fun PreviewExportScreen(
             title = "Jump to section",
             subtitle = "${state.pages.size} typeset pages · ${project.formatSettings.preset.shortLabel}",
             icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+            headerBadge = "${jumpTargets.size} marks",
             onDismiss = { sectionJumpSheetOpen = false }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModernSheetSectionLabel(text = "Sections & chapters")
-                jumpTargets.forEach { (targetIdx, label, kind) ->
-                    val isCurrent = targetIdx == safePageIdx
-                    JumpDestinationRow(
-                        badgeText = "p.${targetIdx + 1}",
-                        title = label,
-                        subtitle = pageKindSectionTag(kind),
-                        selected = isCurrent,
-                        onClick = {
-                            sectionJumpSheetOpen = false
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(targetIdx)
+                Surface(
+                    shape = ModernGroupCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        jumpTargets.forEachIndexed { idx, (targetIdx, label, kind) ->
+                            val isCurrent = targetIdx == safePageIdx
+                            if (idx > 0) {
+                                ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
                             }
+                            JumpDestinationRow(
+                                badgeText = "p.${targetIdx + 1}",
+                                title = label,
+                                subtitle = pageKindSectionTag(kind),
+                                selected = isCurrent,
+                                onClick = {
+                                    sectionJumpSheetOpen = false
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(targetIdx)
+                                    }
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
@@ -335,36 +351,51 @@ fun PreviewExportScreen(
             title = "Jump to chapter",
             subtitle = "${project.chapters.size} chapters · ${kindleTheme.label} preview",
             icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+            headerBadge = "${project.chapters.size} ch",
             onDismiss = { kindleChapterSheetOpen = false }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModernSheetSectionLabel(text = "Table of contents")
-                project.chapters.forEachIndexed { idx, ch ->
-                    val words = ch.blocks.sumOf { block ->
-                        block.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
-                    }
-                    JumpDestinationRow(
-                        badgeText = String.format(Locale.US, "%02d", idx + 1),
-                        title = ch.title.ifBlank { "Chapter ${idx + 1}" },
-                        subtitle = if (ch.subtitle.isNotBlank()) ch.subtitle else "$words words",
-                        selected = idx == safeChIdx,
-                        onClick = {
-                            kindleChapterIdx = idx
-                            kindleChapterSheetOpen = false
+                Surface(
+                    shape = ModernGroupCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        project.chapters.forEachIndexed { idx, ch ->
+                            val words = ch.blocks.sumOf { block ->
+                                block.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+                            }
+                            if (idx > 0) {
+                                ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                            }
+                            JumpDestinationRow(
+                                badgeText = String.format(Locale.US, "%02d", idx + 1),
+                                title = ch.title.ifBlank { "Chapter ${idx + 1}" },
+                                subtitle = if (ch.subtitle.isNotBlank()) ch.subtitle else "$words words",
+                                selected = idx == safeChIdx,
+                                onClick = {
+                                    kindleChapterIdx = idx
+                                    kindleChapterSheetOpen = false
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
     }
 
-    // Fullscreen Print Page Inspector
+    // Fullscreen Print Page Inspector Sub-Screen
     if (fullscreenInspect && state.pages.isNotEmpty()) {
         FullscreenPrintInspectorDialog(
             pages = state.pages,
             initialPageIndex = safePageIdx,
+            presetSummary = "${project.formatSettings.preset.shortLabel} · ${project.formatSettings.preset.trimSummary}",
             fontFamily = project.formatSettings.fontFamily,
             showMarginGuides = showMarginGuides,
+            jumpTargets = jumpTargets,
             onToggleMarginGuides = { onToggleMarginGuides(!showMarginGuides) },
             onSyncPage = { idx ->
                 if (pagerState.currentPage != idx) {
@@ -377,12 +408,66 @@ fun PreviewExportScreen(
 
     // Export Formats Bottom Sheet
     if (state.showExportSheet) {
+        val coverTone = remember(project.id) { bookCoverToneFor(project.id) }
+        val pageRatio = (project.formatSettings.pageWidthInches / project.formatSettings.pageHeightInches)
+            .coerceIn(0.60f, 0.78f)
+        val issueCount = state.analysis.issues.size
+
         ModernModalSheet(
             title = "Export manuscript",
-            subtitle = "${project.metadata.title} · ${project.formatSettings.preset.shortLabel}",
+            subtitle = "Compare print, e-book, and editable specs",
             icon = Icons.Rounded.Download,
+            headerBadge = if (issueCount == 0) "Ready" else "$issueCount left",
             onDismiss = onDismissExportSheet
         ) {
+            // Compact edition summary banner
+            Surface(
+                shape = ModernHeroCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TypographicBookCover(
+                        title = project.metadata.title,
+                        author = project.metadata.author,
+                        bookFont = project.formatSettings.fontFamily,
+                        pageRatio = pageRatio,
+                        sizeVariant = BookCoverSize.COMPACT,
+                        tone = coverTone,
+                        modifier = Modifier.width(42.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = project.metadata.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = formatExportSpecSummary(
+                                preset = project.formatSettings.preset,
+                                pageCount = state.pages.size.coerceAtLeast(state.analysis.estimatedPrintPages)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ModernSheetSectionLabel(text = "Choose output format")
 
@@ -1224,82 +1309,85 @@ private fun JumpDestinationRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ModernInnerShape)
-            .clickable(onClick = onClick),
-        shape = ModernInnerShape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (selected) 1.25.dp else 0.75.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = ModernPillShape,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainer
+                    Color.Transparent
                 }
-            ) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                )
-            }
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = ModernPillShape,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+            border = if (selected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+            )
+        }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
+        }
 
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                )
+                .border(
+                    width = if (selected) 0.dp else 1.25.dp,
+                    color = if (selected) Color.Transparent else MaterialTheme.colorScheme.outline,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Current location",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp)
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -1310,8 +1398,10 @@ private fun JumpDestinationRow(
 private fun FullscreenPrintInspectorDialog(
     pages: List<BookPaginationEngine.TypesetPage>,
     initialPageIndex: Int,
+    presetSummary: String,
     fontFamily: BookFontFamily,
     showMarginGuides: Boolean,
+    jumpTargets: List<Triple<Int, String, BookPaginationEngine.PageKind>>,
     onToggleMarginGuides: () -> Unit,
     onSyncPage: suspend (Int) -> Unit,
     onDismiss: () -> Unit
@@ -1331,6 +1421,13 @@ private fun FullscreenPrintInspectorDialog(
         val isDark = LocalIsDarkTheme.current
         val currentIdx = modalPagerState.currentPage.coerceIn(0, pages.lastIndex)
         val currentPage = pages.getOrNull(currentIdx)
+        var zoomedIn by remember { mutableStateOf(false) }
+        var showInspectorJumpSheet by remember { mutableStateOf(false) }
+        val pageScale by animateFloatAsState(
+            targetValue = if (zoomedIn) 1.18f else 1f,
+            animationSpec = tween(220),
+            label = "inspector_page_zoom"
+        )
 
         LaunchedEffect(currentIdx) {
             onSyncPage(currentIdx)
@@ -1346,11 +1443,12 @@ private fun FullscreenPrintInspectorDialog(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
+                // Studio inspector header bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ExportCircleActionButton(
@@ -1360,71 +1458,128 @@ private fun FullscreenPrintInspectorDialog(
                     )
 
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
+                        modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Page ${currentIdx + 1} of ${pages.size}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            text = "Print proof",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
-                        if (currentPage != null) {
-                            Text(
-                                text = currentPage.chapterTitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = buildString {
+                                append("Page ${currentIdx + 1} of ${pages.size}")
+                                if (currentPage != null && currentPage.chapterTitle.isNotBlank()) {
+                                    append(" · ${currentPage.chapterTitle}")
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    ExportCircleActionButton(
-                        icon = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
-                        contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides",
-                        active = showMarginGuides,
-                        onClick = onToggleMarginGuides
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExportCircleActionButton(
+                            icon = if (zoomedIn) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
+                            contentDescription = if (zoomedIn) "Reset page zoom" else "Zoom page",
+                            active = zoomedIn,
+                            onClick = { zoomedIn = !zoomedIn }
+                        )
+                        ExportCircleActionButton(
+                            icon = if (showMarginGuides) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
+                            contentDescription = if (showMarginGuides) "Hide margin guides" else "Show margin guides",
+                            active = showMarginGuides,
+                            onClick = onToggleMarginGuides
+                        )
+                    }
                 }
 
                 ModernHairline()
 
-                Box(
+                // Studio proof desk stage
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    HorizontalPager(
-                        state = modalPagerState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        pageSpacing = 14.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { idx ->
-                        val p = pages.getOrNull(idx) ?: return@HorizontalPager
-                        val pageShape = RoundedCornerShape(4.dp)
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
+                    // Subtle top telemetry bar on the proof desk
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = ModernPillShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            PrintBookPageCanvas(
-                                page = p,
-                                fontFamily = fontFamily,
-                                showMarginGuides = showMarginGuides,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio((p.pageWidthPt / p.pageHeightPt).coerceIn(0.55f, 0.85f))
-                                    .shadow(
-                                        elevation = if (isDark) 10.dp else 12.dp,
-                                        shape = pageShape,
-                                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.5f else 0.16f),
-                                        spotColor = Color.Black.copy(alpha = if (isDark) 0.5f else 0.16f)
-                                    )
-                                    .border(0.75.dp, Color(0xFFD6D6DE), pageShape)
+                            Text(
+                                text = pageKindLabel(
+                                    kind = currentPage?.kind ?: BookPaginationEngine.PageKind.BODY,
+                                    pageNumber = currentIdx + 1
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
+                        }
+
+                        Text(
+                            text = if (zoomedIn) "$presetSummary · 118%" else presetSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        HorizontalPager(
+                            state = modalPagerState,
+                            contentPadding = PaddingValues(horizontal = if (zoomedIn) 8.dp else 18.dp),
+                            pageSpacing = 14.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { idx ->
+                            val p = pages.getOrNull(idx) ?: return@HorizontalPager
+                            val pageShape = RoundedCornerShape(4.dp)
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PrintBookPageCanvas(
+                                    page = p,
+                                    fontFamily = fontFamily,
+                                    showMarginGuides = showMarginGuides,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio((p.pageWidthPt / p.pageHeightPt).coerceIn(0.55f, 0.85f))
+                                        .graphicsLayer {
+                                            scaleX = pageScale
+                                            scaleY = pageScale
+                                        }
+                                        .shadow(
+                                            elevation = if (isDark) 12.dp else 14.dp,
+                                            shape = pageShape,
+                                            ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f),
+                                            spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f)
+                                        )
+                                        .border(0.75.dp, Color(0xFFD6D6DE), pageShape)
+                                )
+                            }
                         }
                     }
                 }
@@ -1441,7 +1596,7 @@ private fun FullscreenPrintInspectorDialog(
                     totalCount = pages.size,
                     canStepBack = currentIdx > 0,
                     canStepForward = currentIdx < pages.lastIndex,
-                    canJump = false,
+                    canJump = jumpTargets.isNotEmpty(),
                     backDescription = "Previous page",
                     forwardDescription = "Next page",
                     onStepBack = {
@@ -1454,9 +1609,46 @@ private fun FullscreenPrintInspectorDialog(
                             modalPagerState.animateScrollToPage((currentIdx + 1).coerceAtMost(pages.lastIndex))
                         }
                     },
-                    onJumpClick = {},
+                    onJumpClick = { showInspectorJumpSheet = true },
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                 )
+            }
+
+            if (showInspectorJumpSheet && jumpTargets.isNotEmpty()) {
+                ModernModalSheet(
+                    title = "Jump to section",
+                    subtitle = "${pages.size} typeset pages · $presetSummary",
+                    icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                    headerBadge = "${jumpTargets.size} marks",
+                    onDismiss = { showInspectorJumpSheet = false }
+                ) {
+                    Surface(
+                        shape = ModernGroupCardShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            jumpTargets.forEachIndexed { idx, (targetIdx, label, kind) ->
+                                if (idx > 0) {
+                                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                                }
+                                JumpDestinationRow(
+                                    badgeText = "p.${targetIdx + 1}",
+                                    title = label,
+                                    subtitle = pageKindSectionTag(kind),
+                                    selected = targetIdx == currentIdx,
+                                    onClick = {
+                                        showInspectorJumpSheet = false
+                                        modalScope.launch {
+                                            modalPagerState.animateScrollToPage(targetIdx)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1851,7 +2043,7 @@ private fun ExportFormatCard(
     onExport: () -> Unit
 ) {
     Surface(
-        shape = ModernCardShape,
+        shape = ModernGroupCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = if (recommended) 1.25.dp else 0.75.dp,
@@ -1863,7 +2055,7 @@ private fun ExportFormatCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ModernCardShape)
+            .clip(ModernGroupCardShape)
             .clickable(onClick = onExport)
     ) {
         Column(
@@ -1877,29 +2069,28 @@ private fun ExportFormatCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (recommended) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = CircleShape,
+                    color = if (recommended) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = if (recommended) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (recommended) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (recommended) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
 
                 Column(
@@ -1912,7 +2103,8 @@ private fun ExportFormatCard(
                     ) {
                         Surface(
                             shape = ModernPillShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
                                 text = ".${format.extension.uppercase()}",
@@ -1922,13 +2114,24 @@ private fun ExportFormatCard(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
+                        Surface(
+                            shape = ModernPillShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = shortFormatRole(format),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                         if (recommended) {
                             Surface(
                                 shape = ModernPillShape,
                                 color = MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
-                                    text = "Recommended",
+                                    text = "Best",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onPrimary,
@@ -1956,7 +2159,7 @@ private fun ExportFormatCard(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .padding(top = 8.dp)
+                            .padding(top = 10.dp)
                             .size(20.dp)
                     )
                 }

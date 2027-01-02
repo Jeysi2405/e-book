@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -50,12 +51,10 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,6 +107,7 @@ fun StudioScreen(
     onOpenEditor: () -> Unit,
     onGoToExport: () -> Unit
 ) {
+    var optionsSheetProject by remember { mutableStateOf<ManuscriptProject?>(null) }
     var pendingDeleteProject by remember { mutableStateOf<ManuscriptProject?>(null) }
     var isShelfGrid by rememberSaveable { mutableStateOf(true) }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
@@ -149,8 +149,7 @@ fun StudioScreen(
                         state = state,
                         onOpenEditor = onOpenEditor,
                         onOpenProofread = onOpenProofread,
-                        onBookInfo = { onOpenBookInfo(currentActive) },
-                        onRequestDelete = { pendingDeleteProject = currentActive },
+                        onOpenOptions = { optionsSheetProject = currentActive },
                         onAutoFixAndFormat = { onAutoFixAndFormat(currentActive.formatSettings.preset) },
                         onGoToExport = onGoToExport
                     )
@@ -295,8 +294,7 @@ fun StudioScreen(
                                             ShelfBookCard(
                                                 project = proj,
                                                 onOpen = { onOpenProject(proj) },
-                                                onBookInfo = { onOpenBookInfo(proj) },
-                                                onRequestDelete = { pendingDeleteProject = proj },
+                                                onOpenOptions = { optionsSheetProject = proj },
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
@@ -317,8 +315,7 @@ fun StudioScreen(
                                         LibraryBookRow(
                                             project = proj,
                                             onOpen = { onOpenProject(proj) },
-                                            onBookInfo = { onOpenBookInfo(proj) },
-                                            onRequestDelete = { pendingDeleteProject = proj }
+                                            onOpenOptions = { optionsSheetProject = proj }
                                         )
                                         if (idx < filteredOtherProjects.lastIndex) {
                                             ModernHairline(modifier = Modifier.padding(start = 74.dp, end = 16.dp))
@@ -340,39 +337,123 @@ fun StudioScreen(
         }
     }
 
-    pendingDeleteProject?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteProject = null },
-            shape = ModernDialogShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Delete manuscript?", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = "Remove \"${target.metadata.title}\" from FolioPress? This cannot be undone.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDeleteProject(target.id)
-                        pendingDeleteProject = null
-                    },
-                    shape = ModernPillShape
-                ) {
-                    Text("Delete")
+    optionsSheetProject?.let { target ->
+        val isActiveBook = state.activeProject?.id == target.id
+        ManuscriptOptionsSheet(
+            project = target,
+            isActiveBook = isActiveBook,
+            onDismiss = { optionsSheetProject = null },
+            onPrimaryAction = {
+                optionsSheetProject = null
+                if (isActiveBook) {
+                    onOpenEditor()
+                } else {
+                    onOpenProject(target)
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingDeleteProject = null },
-                    shape = ModernPillShape
-                ) {
-                    Text("Cancel")
+            onProofread = if (isActiveBook) {
+                {
+                    optionsSheetProject = null
+                    onOpenProofread()
                 }
+            } else {
+                null
+            },
+            onExport = if (isActiveBook) {
+                {
+                    optionsSheetProject = null
+                    onGoToExport()
+                }
+            } else {
+                null
+            },
+            onBookInfo = {
+                optionsSheetProject = null
+                onOpenBookInfo(target)
+            },
+            onDelete = {
+                optionsSheetProject = null
+                pendingDeleteProject = target
             }
         )
+    }
+
+    pendingDeleteProject?.let { target ->
+        val words = remember(target) { countProjectWords(target) }
+        val pageRatio = (target.formatSettings.pageWidthInches / target.formatSettings.pageHeightInches)
+            .coerceIn(0.60f, 0.78f)
+        val coverTone = remember(target.id) { bookCoverToneFor(target.id) }
+
+        ModernConfirmationSheet(
+            title = "Delete manuscript?",
+            subtitle = "Permanent action · Cannot be undone",
+            icon = Icons.Rounded.DeleteOutline,
+            confirmLabel = "Delete manuscript",
+            confirmIcon = Icons.Rounded.DeleteOutline,
+            destructive = true,
+            onConfirm = {
+                onDeleteProject(target.id)
+                pendingDeleteProject = null
+            },
+            onDismiss = { pendingDeleteProject = null }
+        ) {
+            Surface(
+                shape = ModernGroupCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    TypographicBookCover(
+                        title = target.metadata.title,
+                        author = target.metadata.author,
+                        bookFont = target.formatSettings.fontFamily,
+                        pageRatio = pageRatio,
+                        sizeVariant = BookCoverSize.COMPACT,
+                        tone = coverTone,
+                        modifier = Modifier.width(46.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = target.metadata.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = target.metadata.author,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${target.chapters.size} ${if (target.chapters.size == 1) "chapter" else "chapters"} · ${formatCompactWordCount(words)} words · ${target.formatSettings.preset.shortLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "This removes the manuscript and its local project files from FolioPress. Exported files already saved to your device will not be affected.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -527,8 +608,7 @@ private fun ActiveBookShowcaseCard(
     state: FolioUiState,
     onOpenEditor: () -> Unit,
     onOpenProofread: () -> Unit,
-    onBookInfo: () -> Unit,
-    onRequestDelete: () -> Unit,
+    onOpenOptions: () -> Unit,
     onAutoFixAndFormat: () -> Unit,
     onGoToExport: () -> Unit
 ) {
@@ -542,7 +622,6 @@ private fun ActiveBookShowcaseCard(
     }
     val isReady = analysis.issues.isEmpty()
     val readinessFraction = (analysis.readinessScore.coerceIn(0, 100)) / 100f
-    var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
         shape = HeroShowcaseShape,
@@ -590,26 +669,13 @@ private fun ActiveBookShowcaseCard(
                     )
                 }
 
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "Manuscript options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    ManuscriptOptionsMenu(
-                        expanded = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        onOpenEditor = onOpenEditor,
-                        onBookInfo = onBookInfo,
-                        onDelete = onRequestDelete
-                    )
-                }
+                ModernCircleIconButton(
+                    icon = Icons.Rounded.MoreHoriz,
+                    contentDescription = "Manuscript options",
+                    onClick = onOpenOptions,
+                    size = 32.dp,
+                    iconSize = 18.dp
+                )
             }
 
             // Centerpiece split: tactile hardcover + editorial title block & readiness
@@ -1025,11 +1091,9 @@ private fun LibrarySearchBar(
 private fun ShelfBookCard(
     project: ManuscriptProject,
     onOpen: () -> Unit,
-    onBookInfo: () -> Unit,
-    onRequestDelete: () -> Unit,
+    onOpenOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val pageRatio = (project.formatSettings.pageWidthInches / project.formatSettings.pageHeightInches)
         .coerceIn(0.60f, 0.78f)
     val coverTone = remember(project.id) { bookCoverToneFor(project.id) }
@@ -1066,28 +1130,18 @@ private fun ShelfBookCard(
                         .width(92.dp)
                 )
 
-                Box(
+                IconButton(
+                    onClick = onOpenOptions,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 6.dp, end = 6.dp)
+                        .size(28.dp)
                 ) {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "Book options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    ManuscriptOptionsMenu(
-                        expanded = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        onOpenEditor = null,
-                        onBookInfo = onBookInfo,
-                        onDelete = onRequestDelete
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "Book options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -1126,10 +1180,8 @@ private fun ShelfBookCard(
 private fun LibraryBookRow(
     project: ManuscriptProject,
     onOpen: () -> Unit,
-    onBookInfo: () -> Unit,
-    onRequestDelete: () -> Unit
+    onOpenOptions: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val pageRatio = (project.formatSettings.pageWidthInches / project.formatSettings.pageHeightInches)
         .coerceIn(0.60f, 0.78f)
     val coverTone = remember(project.id) { bookCoverToneFor(project.id) }
@@ -1180,20 +1232,11 @@ private fun LibraryBookRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = "Book options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            ManuscriptOptionsMenu(
-                expanded = menuExpanded,
-                onDismiss = { menuExpanded = false },
-                onOpenEditor = null,
-                onBookInfo = onBookInfo,
-                onDelete = onRequestDelete
+        IconButton(onClick = onOpenOptions) {
+            Icon(
+                imageVector = Icons.Rounded.MoreHoriz,
+                contentDescription = "Book options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1261,49 +1304,139 @@ private fun QuickImportFooterCard(
 }
 
 @Composable
-private fun ManuscriptOptionsMenu(
-    expanded: Boolean,
+private fun ManuscriptOptionsSheet(
+    project: ManuscriptProject,
+    isActiveBook: Boolean,
     onDismiss: () -> Unit,
-    onOpenEditor: (() -> Unit)?,
+    onPrimaryAction: () -> Unit,
+    onProofread: (() -> Unit)?,
+    onExport: (() -> Unit)?,
     onBookInfo: () -> Unit,
     onDelete: () -> Unit
 ) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss
+    val wordCount = remember(project) { countProjectWords(project) }
+    val pageRatio = (project.formatSettings.pageWidthInches / project.formatSettings.pageHeightInches)
+        .coerceIn(0.60f, 0.78f)
+    val coverTone = remember(project.id) { bookCoverToneFor(project.id) }
+    val updatedLabel = remember(project.updatedAtEpochMs) {
+        formatRelativeUpdatedDate(project.updatedAtEpochMs)
+    }
+
+    ModernModalSheet(
+        title = "Manuscript options",
+        subtitle = if (isActiveBook) "Active workspace · Updated $updatedLabel" else "Library · Updated $updatedLabel",
+        icon = Icons.Rounded.AutoStories,
+        onDismiss = onDismiss
     ) {
-        if (onOpenEditor != null) {
-            DropdownMenuItem(
-                text = { Text("Edit manuscript") },
-                leadingIcon = { Icon(Icons.Rounded.EditNote, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    onOpenEditor()
+        // Book identity card
+        Surface(
+            shape = ModernHeroCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                TypographicBookCover(
+                    title = project.metadata.title,
+                    author = project.metadata.author,
+                    bookFont = project.formatSettings.fontFamily,
+                    pageRatio = pageRatio,
+                    sizeVariant = BookCoverSize.COMPACT,
+                    tone = coverTone,
+                    modifier = Modifier.width(48.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = project.metadata.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = project.metadata.author,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${project.formatSettings.preset.shortLabel} · ${project.chapters.size} ch · ${formatCompactWordCount(wordCount)} words",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
+        }
+
+        // Workspace actions group
+        Surface(
+            shape = ModernGroupCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ModernSheetActionRow(
+                    icon = if (isActiveBook) Icons.Rounded.EditNote else Icons.Rounded.AutoStories,
+                    title = if (isActiveBook) "Edit manuscript" else "Open in workspace",
+                    subtitle = if (isActiveBook) "Write chapters and adjust book layout" else "Make this your active book",
+                    onClick = onPrimaryAction
+                )
+                if (onProofread != null) {
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                    ModernSheetActionRow(
+                        icon = Icons.Rounded.Spellcheck,
+                        title = "Proofread & review",
+                        subtitle = "Inspect typos, spacing, and typography",
+                        onClick = onProofread
+                    )
+                }
+                if (onExport != null) {
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                    ModernSheetActionRow(
+                        icon = Icons.Rounded.Book,
+                        title = "Preview & export",
+                        subtitle = "Print PDF, Kindle EPUB, or Word DOCX",
+                        onClick = onExport
+                    )
+                }
+                ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                ModernSheetActionRow(
+                    icon = Icons.Rounded.Info,
+                    title = "Book info",
+                    subtitle = "Title, author, copyright, ISBN, and blurb",
+                    onClick = onBookInfo
+                )
+            }
+        }
+
+        // Destructive action group
+        Surface(
+            shape = ModernGroupCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ModernSheetActionRow(
+                icon = Icons.Rounded.DeleteOutline,
+                title = "Delete manuscript",
+                subtitle = "Remove permanently from FolioPress",
+                destructive = true,
+                onClick = onDelete
             )
         }
-        DropdownMenuItem(
-            text = { Text("Book info") },
-            leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-            onClick = {
-                onDismiss()
-                onBookInfo()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-            leadingIcon = {
-                Icon(
-                    Icons.Rounded.DeleteOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            onClick = {
-                onDismiss()
-                onDelete()
-            }
-        )
     }
 }
 

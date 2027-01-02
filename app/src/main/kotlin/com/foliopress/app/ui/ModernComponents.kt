@@ -3,7 +3,9 @@ package com.foliopress.app.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -38,12 +41,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -59,6 +66,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusEvent
@@ -71,10 +79,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foliopress.app.domain.BookFontFamily
+import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
 import com.foliopress.app.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.delay
@@ -83,6 +93,8 @@ import kotlin.math.abs
 
 val ModernPillShape = CircleShape
 val ModernCardShape = RoundedCornerShape(16.dp)
+val ModernGroupCardShape = RoundedCornerShape(18.dp)
+val ModernHeroCardShape = RoundedCornerShape(22.dp)
 val ModernInnerShape = RoundedCornerShape(12.dp)
 val ModernDialogShape = RoundedCornerShape(20.dp)
 val ModernSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -104,15 +116,15 @@ fun ModernDragHandle() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 6.dp),
+            .padding(top = 10.dp, bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .width(38.dp)
+                .width(36.dp)
                 .height(4.dp)
                 .clip(ModernPillShape)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
         )
     }
 }
@@ -124,6 +136,8 @@ fun ModernModalSheet(
     onDismiss: () -> Unit,
     subtitle: String? = null,
     icon: ImageVector? = null,
+    destructive: Boolean = false,
+    headerBadge: String? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -133,6 +147,11 @@ fun ModernModalSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
     val scrollState = rememberScrollState()
+    val headerDividerAlpha by animateFloatAsState(
+        targetValue = if (scrollState.value > 2) 1f else 0.45f,
+        animationSpec = tween(160),
+        label = "sheet_header_divider_alpha"
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -140,10 +159,22 @@ fun ModernModalSheet(
         modifier = Modifier.statusBarsPadding(),
         shape = ModernSheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
-        scrimColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.34f),
+        scrimColor = Color.Black.copy(alpha = if (isDark) 0.64f else 0.36f),
         tonalElevation = 0.dp,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = { ModernDragHandle() }
+        dragHandle = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (isDark) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.75.dp)
+                            .background(Color.White.copy(alpha = 0.08f))
+                    )
+                }
+                ModernDragHandle()
+            }
+        }
     ) {
         Column(
             modifier = Modifier
@@ -155,10 +186,16 @@ fun ModernModalSheet(
                 title = title,
                 subtitle = subtitle,
                 icon = icon,
+                destructive = destructive,
+                badge = headerBadge,
                 onClose = onDismiss
             )
 
-            ModernHairline(modifier = Modifier.padding(horizontal = 20.dp))
+            ModernHairline(
+                modifier = Modifier
+                    .padding(horizontal = if (scrollState.value > 2) 0.dp else 20.dp)
+                    .alpha(headerDividerAlpha)
+            )
 
             Column(
                 modifier = Modifier
@@ -175,12 +212,334 @@ fun ModernModalSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = footer
                 )
             } else {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun ModernConfirmationSheet(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    cancelLabel: String = "Cancel",
+    destructive: Boolean = true,
+    confirmIcon: ImageVector? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ModernModalSheet(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        destructive = destructive,
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = ModernPillShape,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text(cancelLabel)
+                }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1.35f),
+                    shape = ModernPillShape,
+                    colors = if (destructive) {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    if (confirmIcon != null) {
+                        Icon(
+                            imageVector = confirmIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(confirmLabel)
+                }
+            }
+        },
+        content = content
+    )
+}
+
+@Composable
+fun ModernSheetActionRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    destructive: Boolean = false,
+    trailingBadge: String? = null,
+    showChevron: Boolean = !destructive
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = if (destructive) {
+                MaterialTheme.colorScheme.error.copy(alpha = 0.11f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = if (destructive) {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.28f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+            ),
+            modifier = Modifier.size(38.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (destructive) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = if (destructive) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (!trailingBadge.isNullOrBlank()) {
+            Surface(
+                shape = ModernPillShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = trailingBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        if (showChevron) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun ModernCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    destructive: Boolean = false
+) {
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.10f)
+            active -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "modern_circle_btn_bg"
+    )
+    val fgColor by animateColorAsState(
+        targetValue = when {
+            destructive && enabled -> MaterialTheme.colorScheme.error
+            active -> MaterialTheme.colorScheme.onPrimary
+            enabled -> MaterialTheme.colorScheme.onSurface
+            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+        },
+        label = "modern_circle_btn_fg"
+    )
+    val borderColor = when {
+        destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.28f)
+        active -> Color.Transparent
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = bgColor,
+        border = if (active) null else BorderStroke(0.75.dp, borderColor),
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+internal fun presetTrimAspectRatio(preset: PublishingPreset): Float = when (preset) {
+    PublishingPreset.KINDLE_KDP_EBOOK -> 0.68f
+    PublishingPreset.KDP_PRINT_6X9 -> 6.0f / 9.0f
+    PublishingPreset.KDP_PRINT_5X8 -> 5.0f / 8.0f
+    PublishingPreset.KDP_PRINT_5_5X8_5 -> 5.5f / 8.5f
+    PublishingPreset.STANDARD_MANUSCRIPT -> 8.5f / 11.0f
+    PublishingPreset.STANDARD_EBOOK_A5 -> 5.83f / 8.27f
+}
+
+@Composable
+fun PresetTrimGlyph(
+    preset: PublishingPreset,
+    selected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val isReflowable = preset == PublishingPreset.KINDLE_KDP_EBOOK ||
+        preset == PublishingPreset.STANDARD_EBOOK_A5
+    val ratio = presetTrimAspectRatio(preset).coerceIn(0.60f, 0.80f)
+    val pageHeight = 36.dp
+    val pageWidth = pageHeight * ratio
+    val pageBg = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val lineColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    }
+    val borderColor = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
+
+    Box(
+        modifier = modifier.size(40.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(if (isReflowable) 6.dp else 3.dp),
+            color = pageBg,
+            border = BorderStroke(if (selected) 0.dp else 0.9.dp, borderColor),
+            modifier = Modifier
+                .width(pageWidth)
+                .height(pageHeight)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(2.5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(2.dp)
+                        .clip(ModernPillShape)
+                        .background(lineColor)
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.4.dp)
+                        .clip(ModernPillShape)
+                        .background(lineColor.copy(alpha = lineColor.alpha * 0.75f))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(1.4.dp)
+                        .clip(ModernPillShape)
+                        .background(lineColor.copy(alpha = lineColor.alpha * 0.75f))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(if (isReflowable) 0.62f else 0.94f)
+                        .height(1.4.dp)
+                        .clip(ModernPillShape)
+                        .background(lineColor.copy(alpha = lineColor.alpha * 0.75f))
+                )
+                if (!isReflowable) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .width(5.dp)
+                            .height(1.2.dp)
+                            .clip(ModernPillShape)
+                            .background(lineColor.copy(alpha = lineColor.alpha * 0.65f))
+                    )
+                }
             }
         }
     }
@@ -233,27 +592,44 @@ fun ModernSheetHeader(
     title: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
+    destructive: Boolean = false,
+    badge: String? = null,
     onClose: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (icon != null) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = if (destructive) {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.11f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = if (destructive) {
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.28f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = if (destructive) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -264,13 +640,34 @@ fun ModernSheetHeader(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (!badge.isNullOrBlank()) {
+                    Surface(
+                        shape = ModernPillShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
@@ -284,9 +681,10 @@ fun ModernSheetHeader(
 
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
-                .size(32.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onClose)
                 .semantics { contentDescription = "Close sheet" }

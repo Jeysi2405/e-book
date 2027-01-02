@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,14 +55,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.domain.BookMetadata
 import com.foliopress.app.domain.PublishingPreset
 import java.time.Year
+import java.util.Locale
+
+private val SupportedImportFormats = listOf("DOCX", "PDF", "RTF", "MD", "TXT")
 
 @Composable
 fun ImportManuscriptSheet(
@@ -73,9 +79,11 @@ fun ImportManuscriptSheet(
     onLoadSample: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val presetSettings = remember(selectedPreset) { selectedPreset.defaultSettings() }
+
     ModernModalSheet(
         title = "Import manuscript",
-        subtitle = "Word (.docx), PDF, RTF, Markdown, or plain text",
+        subtitle = "Auto-detects chapters, headings, and book typography",
         icon = Icons.Rounded.UploadFile,
         onDismiss = onDismiss,
         footer = {
@@ -98,7 +106,7 @@ fun ImportManuscriptSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = ModernPillShape,
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -114,7 +122,52 @@ fun ImportManuscriptSheet(
             }
         }
     ) {
-        // Format preset selector + live spec card
+        // Supported formats strip
+        Surface(
+            shape = ModernCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "ACCEPTED",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    SupportedImportFormats.forEach { ext ->
+                        Surface(
+                            shape = ModernPillShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Text(
+                                text = ext,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Format preset selector + visual trim spec card
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ModernSheetSectionLabel(text = "Format preset")
 
@@ -132,7 +185,7 @@ fun ImportManuscriptSheet(
             }
 
             Surface(
-                shape = ModernCardShape,
+                shape = ModernHeroCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -140,55 +193,106 @@ fun ImportManuscriptSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = selectedPreset.displayName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                        PresetTrimGlyph(
+                            preset = selectedPreset,
+                            selected = true
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(
-                                shape = ModernPillShape,
-                                color = MaterialTheme.colorScheme.surfaceContainer
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = selectedPreset.trimSummary,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            Surface(
-                                shape = ModernPillShape,
-                                color = MaterialTheme.colorScheme.primary
-                            ) {
-                                Text(
-                                    text = selectedPreset.recommendedExport.extension.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = selectedPreset.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(
+                                    shape = ModernPillShape,
+                                    color = MaterialTheme.colorScheme.primary
+                                ) {
+                                    Text(
+                                        text = ".${selectedPreset.recommendedExport.extension.uppercase()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
+                            Text(
+                                text = selectedPreset.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
-                    Text(
-                        text = selectedPreset.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // 3-column live typography spec strip
+                    Surface(
+                        shape = ModernInnerShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PresetSpecColumn(
+                                label = "Trim",
+                                value = selectedPreset.trimSummary.substringBefore(" ("),
+                                modifier = Modifier.weight(1.1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(0.75.dp)
+                                    .height(22.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
+                            )
+                            PresetSpecColumn(
+                                label = "Typeface",
+                                value = presetSettings.fontFamily.displayName,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(0.75.dp)
+                                    .height(22.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
+                            )
+                            PresetSpecColumn(
+                                label = "Leading",
+                                value = String.format(
+                                    Locale.US,
+                                    "%.0fpt · %.2f×",
+                                    presetSettings.fontSizePt,
+                                    presetSettings.lineSpacing
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -198,7 +302,7 @@ fun ImportManuscriptSheet(
             ModernSheetSectionLabel(text = "Import cleanup")
 
             Surface(
-                shape = ModernCardShape,
+                shape = ModernGroupCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
@@ -206,23 +310,24 @@ fun ImportManuscriptSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onToggleAutoFix(!autoFixOnImport) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoFixHigh,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoFixHigh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     Column(
                         modifier = Modifier.weight(1f),
@@ -230,7 +335,8 @@ fun ImportManuscriptSheet(
                     ) {
                         Text(
                             text = "Proofread on import",
-                            style = MaterialTheme.typography.titleSmall
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "Fix typos, spacing, and smart quotes automatically",
@@ -245,6 +351,34 @@ fun ImportManuscriptSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PresetSpecColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 
@@ -272,6 +406,19 @@ fun MetadataEditorSheet(
     val coverTone = remember(projectKey, metadata.title) {
         bookCoverToneFor(projectKey.ifBlank { metadata.title })
     }
+    val completenessBadge = remember(title, author, publisher, isbn, year, description) {
+        formatMetadataCompletenessLabel(
+            title = title,
+            author = author,
+            publisher = publisher,
+            isbn = isbn,
+            year = year,
+            description = description
+        )
+    }
+    val colophonLine = remember(year, publisher, language) {
+        buildColophonPreviewLine(year = year, publisher = publisher, language = language)
+    }
     val focusManager = LocalFocusManager.current
     val textFieldColors = modernOutlinedTextFieldColors()
 
@@ -279,6 +426,7 @@ fun MetadataEditorSheet(
         title = "Book info",
         subtitle = "Title page, copyright, and export metadata",
         icon = Icons.Rounded.Info,
+        headerBadge = completenessBadge,
         onDismiss = onDismiss,
         footer = {
             Row(
@@ -289,7 +437,7 @@ fun MetadataEditorSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                     shape = ModernPillShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     Text("Cancel")
@@ -324,65 +472,105 @@ fun MetadataEditorSheet(
             }
         }
     ) {
-        // Live miniature cover preview banner
+        // Live hardcover & colophon preview hero card
         Surface(
-            shape = ModernCardShape,
+            shape = ModernHeroCardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TypographicBookCover(
-                    title = previewTitle,
-                    author = previewAuthor,
-                    bookFont = bookFont,
-                    pageRatio = 0.67f,
-                    sizeVariant = BookCoverSize.COMPACT,
-                    tone = coverTone,
-                    modifier = Modifier.width(50.dp)
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (!presetLabel.isNullOrBlank()) {
+                    TypographicBookCover(
+                        title = previewTitle,
+                        author = previewAuthor,
+                        bookFont = bookFont,
+                        pageRatio = 0.67f,
+                        sizeVariant = BookCoverSize.COMPACT,
+                        tone = coverTone,
+                        modifier = Modifier.width(54.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (!presetLabel.isNullOrBlank()) {
+                            Surface(
+                                shape = ModernPillShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = presetLabel.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.6.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = presetLabel.uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            text = previewTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                    Text(
-                        text = previewTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle.isNotBlank()) {
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle.trim(),
+                                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
-                            text = subtitle.trim(),
+                            text = previewAuthor,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+
+                ModernHairline()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = previewAuthor,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = colophonLine,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (isbn.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "ISBN ${isbn.trim()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -439,7 +627,7 @@ fun MetadataEditorSheet(
 
         // Collapsible publishing & imprint details
         Surface(
-            shape = ModernCardShape,
+            shape = ModernGroupCardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -456,29 +644,34 @@ fun MetadataEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showPublishingDetails = !showPublishingDetails }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Public,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text("Publishing details", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Publishing details",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
+                        )
                         Text(
                             text = summaryParts,
                             style = MaterialTheme.typography.bodySmall,
@@ -500,7 +693,7 @@ fun MetadataEditorSheet(
                     exit = shrinkVertically(animationSpec = tween(150)) + fadeOut(animationSpec = tween(130))
                 ) {
                     Column(
-                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ModernHairline()
@@ -577,4 +770,27 @@ fun MetadataEditorSheet(
             }
         }
     }
+}
+
+internal fun formatMetadataCompletenessLabel(
+    title: String,
+    author: String,
+    publisher: String,
+    isbn: String,
+    year: String,
+    description: String
+): String {
+    val filled = listOf(title, author, publisher, isbn, year, description).count { it.trim().isNotEmpty() }
+    return if (filled >= 6) "Complete" else "$filled/6 fields"
+}
+
+internal fun buildColophonPreviewLine(
+    year: String,
+    publisher: String,
+    language: String
+): String {
+    val cleanYear = year.trim().ifBlank { Year.now().value.toString() }
+    val cleanPub = publisher.trim().ifBlank { "Independent Press" }
+    val cleanLang = language.trim().ifBlank { "en" }.uppercase(Locale.US)
+    return "© $cleanYear · $cleanPub · $cleanLang"
 }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Code
@@ -99,8 +100,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,6 +114,7 @@ import com.foliopress.app.domain.KindlePaperTheme
 import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.ui.theme.LocalIsDarkTheme
 import java.io.File
+import java.time.Year
 import java.util.Locale
 
 private val SettingsHeroShape = RoundedCornerShape(22.dp)
@@ -540,10 +544,11 @@ fun SettingsScreen(
             title = "Default format preset",
             subtitle = "Applied automatically when importing new manuscripts",
             icon = Icons.Rounded.AutoStories,
+            headerBadge = settings.defaultImportPreset.shortLabel,
             onDismiss = { showPresetSheet = false }
         ) {
             Surface(
-                shape = ModernCardShape,
+                shape = ModernGroupCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
@@ -551,11 +556,18 @@ fun SettingsScreen(
                     PublishingPreset.entries.forEachIndexed { idx, preset ->
                         val selected = settings.defaultImportPreset == preset
                         if (idx > 0) {
-                            ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
+                            ModernHairline(modifier = Modifier.padding(start = 68.dp, end = 16.dp))
                         }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
                                 .clickable {
                                     onSelectDefaultPreset(preset)
                                     showPresetSheet = false
@@ -564,6 +576,11 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            PresetTrimGlyph(
+                                preset = preset,
+                                selected = selected
+                            )
+
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -579,10 +596,11 @@ fun SettingsScreen(
                                     )
                                     Surface(
                                         shape = ModernPillShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                                     ) {
                                         Text(
-                                            text = preset.trimSummary,
+                                            text = preset.trimSummary.substringBefore(" ("),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -590,12 +608,21 @@ fun SettingsScreen(
                                     }
                                     Surface(
                                         shape = ModernPillShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        }
                                     ) {
                                         Text(
-                                            text = preset.recommendedExport.extension.uppercase(),
+                                            text = ".${preset.recommendedExport.extension.uppercase()}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
                                     }
@@ -603,13 +630,15 @@ fun SettingsScreen(
                                 Text(
                                     text = preset.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (selected) {
@@ -619,7 +648,7 @@ fun SettingsScreen(
                                         }
                                     )
                                     .border(
-                                        width = if (selected) 0.dp else 1.5.dp,
+                                        width = if (selected) 0.dp else 1.25.dp,
                                         color = if (selected) Color.Transparent else MaterialTheme.colorScheme.outline,
                                         shape = CircleShape
                                     ),
@@ -630,7 +659,7 @@ fun SettingsScreen(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = "Selected",
                                         tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }
@@ -641,12 +670,13 @@ fun SettingsScreen(
         }
     }
 
-    // Author & Publisher Defaults Sheet (upgraded from AlertDialog to ModernModalSheet with focus visibility)
+    // Author & Publisher Defaults Sheet
     if (showDefaultsSheet) {
         var draftAuthor by rememberSaveable(showDefaultsSheet) { mutableStateOf(settings.defaultAuthorName) }
         var draftPublisher by rememberSaveable(showDefaultsSheet) { mutableStateOf(settings.defaultPublisher) }
         val focusManager = LocalFocusManager.current
         val textFieldColors = modernOutlinedTextFieldColors()
+        val currentYear = remember { Year.now().value }
 
         ModernModalSheet(
             title = "Author & publisher",
@@ -662,7 +692,7 @@ fun SettingsScreen(
                         onClick = { showDefaultsSheet = false },
                         modifier = Modifier.weight(1f),
                         shape = ModernPillShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
                         contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         Text("Cancel")
@@ -687,9 +717,9 @@ fun SettingsScreen(
                 }
             }
         ) {
-            // Live imprint preview pill
+            // Editorial colophon preview card
             Surface(
-                shape = ModernCardShape,
+                shape = ModernHeroCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -697,27 +727,45 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = "IMPRINT PREVIEW",
+                        text = "TITLE PAGE IMPRINT",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 1.2.sp,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = draftAuthor.trim().ifBlank { "Author Name" },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(28.dp)
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
                     )
                     Text(
-                        text = draftPublisher.trim().ifBlank { "Independent Press" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "© $currentYear · ${draftPublisher.trim().ifBlank { "Independent Press" }}",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -765,13 +813,14 @@ fun SettingsScreen(
 
         ModernModalSheet(
             title = "What's new",
-            subtitle = "FolioPress v${BuildConfig.VERSION_NAME} · ${entries.size} releases",
+            subtitle = "FolioPress release history · ${entries.size} releases",
             icon = Icons.Rounded.History,
+            headerBadge = "v${BuildConfig.VERSION_NAME}",
             onDismiss = { showReleaseHistorySheet = false }
         ) {
             if (latest != null) {
                 Surface(
-                    shape = ModernCardShape,
+                    shape = ModernHeroCardShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
@@ -779,7 +828,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -788,7 +837,7 @@ fun SettingsScreen(
                             Text(
                                 text = "v${latest.version}",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                             Surface(
                                 shape = ModernPillShape,
@@ -805,7 +854,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.weight(1f))
                             Text(
                                 text = latest.date,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -838,7 +887,7 @@ fun SettingsScreen(
 
             if (older.isNotEmpty()) {
                 Surface(
-                    shape = ModernCardShape,
+                    shape = ModernGroupCardShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
@@ -857,17 +906,19 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = "Previous releases",
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
                                 )
                                 Surface(
                                     shape = ModernPillShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Text(
                                         text = "${older.size}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -890,20 +941,27 @@ fun SettingsScreen(
                                 ModernHairline()
                                 older.forEachIndexed { idx, entry ->
                                     if (idx > 0) ModernHairline()
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = "v${entry.version}",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
+                                            Surface(
+                                                shape = ModernPillShape,
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                                            ) {
+                                                Text(
+                                                    text = "v${entry.version}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                                                )
+                                            }
                                             Text(
                                                 text = entry.date,
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -939,52 +997,97 @@ fun SettingsScreen(
 
     // Reset Preferences Sheet
     if (showResetConfirmSheet) {
-        ModernModalSheet(
+        val resetItems = remember {
+            listOf(
+                "App appearance (System)",
+                "Default format preset & auto-proofread",
+                "Default author & publisher imprint",
+                "Print margin guides & Kindle reading paper"
+            )
+        }
+        ModernConfirmationSheet(
             title = "Reset preferences?",
-            subtitle = "Your saved manuscripts remain untouched",
+            subtitle = "Restore app settings to factory defaults",
             icon = Icons.Rounded.RestartAlt,
-            onDismiss = { showResetConfirmSheet = false },
-            footer = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showResetConfirmSheet = false },
-                        modifier = Modifier.weight(1f),
-                        shape = ModernPillShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        contentPadding = PaddingValues(vertical = 12.dp)
-                    ) {
-                        Text("Cancel")
-                    }
-                    Button(
-                        onClick = {
-                            onResetPreferences()
-                            showResetConfirmSheet = false
-                        },
-                        modifier = Modifier.weight(1.35f),
-                        shape = ModernPillShape,
-                        contentPadding = PaddingValues(vertical = 12.dp)
-                    ) {
-                        Text("Reset defaults")
-                    }
-                }
-            }
+            confirmLabel = "Reset defaults",
+            confirmIcon = Icons.Rounded.RestartAlt,
+            destructive = false,
+            onConfirm = {
+                onResetPreferences()
+                showResetConfirmSheet = false
+            },
+            onDismiss = { showResetConfirmSheet = false }
         ) {
+            // Reassuring green safety banner
             Surface(
                 shape = ModernCardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "Restores app theme, default publishing preset, author and publisher metadata, print margin guides, and Kindle reading paper back to their factory defaults.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
-                )
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Your saved manuscripts and chapters will remain untouched.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+
+            // What resets summary card
+            Surface(
+                shape = ModernGroupCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "WILL BE RESET",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    resetItems.forEach { item ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(4.5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                            )
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "2.2.4",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Upgraded the shared modal sheet shell with dark-mode top rim framing, scroll-reactive header hairlines, circular hairline close buttons, optional status badges, and anchored footers",
+                    "Replaced all legacy alert dialogs and book option popups with modern full-height bottom sheets for Manuscript Options, Delete Manuscript, Delete Chapter, Delete Block, and Reset Preferences",
+                    "Redesigned Import Manuscript and Book Info sheets with supported format pills, proportional trim silhouette glyphs, typography spec strips, completeness badges, and live colophon previews",
+                    "Redesigned Chapters, Chapter Heading, and Edit Block sheets with manuscript telemetry bars, live typeset chapter masthead previews, icon-labeled block style pills, and circular structural controls",
+                    "Redesigned the fullscreen Print Proof inspector sub-screen with page zoom toggle, live section jumping, print desk telemetry, and refined grouped Jump and Export sheets plus a cleaner studio busy overlay"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "2.1.7",
                 date = "2027-01-02",
                 highlights = listOf(

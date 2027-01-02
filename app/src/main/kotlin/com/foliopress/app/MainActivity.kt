@@ -72,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -89,8 +90,8 @@ import com.foliopress.app.ui.FolioViewModel
 import com.foliopress.app.ui.ImportManuscriptSheet
 import com.foliopress.app.ui.MainTab
 import com.foliopress.app.ui.MetadataEditorSheet
-import com.foliopress.app.ui.ModernCardShape
 import com.foliopress.app.ui.ModernHairline
+import com.foliopress.app.ui.ModernHeroCardShape
 import com.foliopress.app.ui.ModernPillShape
 import com.foliopress.app.ui.PreviewExportScreen
 import com.foliopress.app.ui.ProofreadScreen
@@ -488,12 +489,16 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                 }
             }
 
-            if (state.isBusy) {
+            AnimatedVisibility(
+                visible = state.isBusy,
+                enter = fadeIn(animationSpec = tween(160)),
+                exit = fadeOut(animationSpec = tween(130))
+            ) {
                 val blockInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.28f))
+                        .background(Color.Black.copy(alpha = 0.34f))
                         .clickable(
                             interactionSource = blockInteraction,
                             indication = null,
@@ -502,23 +507,53 @@ private fun FolioPressApp(viewModel: FolioViewModel) {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = ModernCardShape,
+                        shape = ModernHeroCardShape,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .padding(horizontal = 32.dp)
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = ModernHeroCardShape,
+                                ambientColor = Color.Black.copy(alpha = 0.24f),
+                                spotColor = Color.Black.copy(alpha = 0.24f)
+                            )
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.2.dp
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = state.busyMessage.ifBlank { "Working..." },
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column {
+                                Text(
+                                    text = "FOLIOPRESS",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.9.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = state.busyMessage.ifBlank { "Working..." },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
