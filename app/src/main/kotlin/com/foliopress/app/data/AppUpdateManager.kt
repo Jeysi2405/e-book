@@ -135,6 +135,16 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "2.0.4",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Fixed all bottom sheets opening at half height by skipping partial expansion so full sheet content is always displayed",
+                    "Fixed keyboard focus and scrolling on bottom sheet text inputs so the active field stays clearly highlighted and visible while typing",
+                    "Redesigned the Edit Write tab with a unified chapter navigator bar, quick chapter steppers, tactile manuscript paper card, and quick-insert dock",
+                    "Redesigned the Edit Layout tab with a live typography specimen preview card, badge-styled preset cards, and icon-headed collapsible control sections"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "1.9.8",
                 date = "2027-01-02",
                 highlights = listOf(

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.AutoStories
@@ -50,7 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.foliopress.app.domain.BookFontFamily
@@ -267,6 +272,8 @@ fun MetadataEditorSheet(
     val coverTone = remember(projectKey, metadata.title) {
         bookCoverToneFor(projectKey.ifBlank { metadata.title })
     }
+    val focusManager = LocalFocusManager.current
+    val textFieldColors = modernOutlinedTextFieldColors()
 
     ModernModalSheet(
         title = "Book info",
@@ -390,7 +397,12 @@ fun MetadataEditorSheet(
                 label = { Text("Book title") },
                 singleLine = true,
                 shape = ModernInnerShape,
-                modifier = Modifier.fillMaxWidth()
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewOnFocus(title.length)
             )
             OutlinedTextField(
                 value = author,
@@ -398,7 +410,12 @@ fun MetadataEditorSheet(
                 label = { Text("Author") },
                 singleLine = true,
                 shape = ModernInnerShape,
-                modifier = Modifier.fillMaxWidth()
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewOnFocus(author.length)
             )
             OutlinedTextField(
                 value = subtitle,
@@ -406,7 +423,17 @@ fun MetadataEditorSheet(
                 label = { Text("Subtitle (optional)") },
                 singleLine = true,
                 shape = ModernInnerShape,
-                modifier = Modifier.fillMaxWidth()
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = if (showPublishingDetails) ImeAction.Next else ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    onDone = { focusManager.clearFocus() }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewOnFocus(subtitle.length)
             )
         }
 
@@ -484,7 +511,12 @@ fun MetadataEditorSheet(
                                 label = { Text("Publisher") },
                                 singleLine = true,
                                 shape = ModernInnerShape,
-                                modifier = Modifier.weight(1.4f)
+                                colors = textFieldColors,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                                modifier = Modifier
+                                    .weight(1.4f)
+                                    .bringIntoViewOnFocus(publisher.length)
                             )
                             OutlinedTextField(
                                 value = year,
@@ -492,7 +524,12 @@ fun MetadataEditorSheet(
                                 label = { Text("Year") },
                                 singleLine = true,
                                 shape = ModernInnerShape,
-                                modifier = Modifier.weight(0.6f)
+                                colors = textFieldColors,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                modifier = Modifier
+                                    .weight(0.6f)
+                                    .bringIntoViewOnFocus(year.length)
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -502,7 +539,12 @@ fun MetadataEditorSheet(
                                 label = { Text("ISBN") },
                                 singleLine = true,
                                 shape = ModernInnerShape,
-                                modifier = Modifier.weight(1.3f)
+                                colors = textFieldColors,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .bringIntoViewOnFocus(isbn.length)
                             )
                             OutlinedTextField(
                                 value = language,
@@ -510,7 +552,12 @@ fun MetadataEditorSheet(
                                 label = { Text("Lang") },
                                 singleLine = true,
                                 shape = ModernInnerShape,
-                                modifier = Modifier.weight(0.7f)
+                                colors = textFieldColors,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                modifier = Modifier
+                                    .weight(0.7f)
+                                    .bringIntoViewOnFocus(language.length)
                             )
                         }
                         OutlinedTextField(
@@ -520,7 +567,10 @@ fun MetadataEditorSheet(
                             minLines = 3,
                             maxLines = 5,
                             shape = ModernInnerShape,
-                            modifier = Modifier.fillMaxWidth()
+                            colors = textFieldColors,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewOnFocus(description.length)
                         )
                     }
                 }

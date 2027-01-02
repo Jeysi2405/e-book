@@ -6,8 +6,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,24 +36,35 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
 import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.ShortText
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FormatAlignCenter
 import androidx.compose.material.icons.rounded.FormatAlignJustify
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.SpaceBar
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,25 +92,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.foliopress.app.domain.BlockType
 import com.foliopress.app.domain.BookFontFamily
 import com.foliopress.app.domain.BookTextAlignment
 import com.foliopress.app.domain.ContentBlock
 import com.foliopress.app.domain.FormatSettings
+import com.foliopress.app.domain.ManuscriptChapter
 import com.foliopress.app.domain.ManuscriptProject
 import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.ui.theme.GoogleSansFontFamily
 import com.foliopress.app.ui.theme.LocalIsDarkTheme
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private val EditorCanvasShape = RoundedCornerShape(22.dp)
 
 private enum class EditorSubTab(val label: String) {
     MANUSCRIPT("Write"),
@@ -129,7 +155,8 @@ fun EditorFormatScreen(
         EmptyManuscriptPlaceholder(
             title = "No manuscript open",
             subtitle = "Open a manuscript in Books to edit chapters and adjust your book layout.",
-            onAction = onGoToStudio
+            onAction = onGoToStudio,
+            icon = Icons.Rounded.EditNote
         )
         return
     }
@@ -143,11 +170,19 @@ fun EditorFormatScreen(
             selectedIndex = subTabIndex,
             onSelect = { subTabIndex = it },
             trailing = {
-                IconButton(onClick = onUndo, enabled = state.canUndo) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo")
-                }
-                IconButton(onClick = onRedo, enabled = state.canRedo) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EditorHistoryButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = "Undo",
+                        enabled = state.canUndo,
+                        onClick = onUndo
+                    )
+                    EditorHistoryButton(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        contentDescription = "Redo",
+                        enabled = state.canRedo,
+                        onClick = onRedo
+                    )
                 }
             }
         )
@@ -155,7 +190,7 @@ fun EditorFormatScreen(
         AnimatedContent(
             targetState = subTab,
             transitionSpec = {
-                fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+                fadeIn(animationSpec = tween(170)) togetherWith fadeOut(animationSpec = tween(120))
             },
             label = "editor_subtab_transition"
         ) { target ->
@@ -181,6 +216,38 @@ fun EditorFormatScreen(
                     onCommitFormatDrag = onCommitFormatDrag
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EditorHistoryButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
+                },
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -212,161 +279,207 @@ private fun ManuscriptTextEditor(
     val editingBlock = remember(chapter.blocks, editingBlockId) {
         editingBlockId?.let { id -> chapter.blocks.firstOrNull { it.id == id } }
     }
+    val chapterWords = remember(chapter) { countChapterWords(chapter) }
 
-    val displayFont = when (project.formatSettings.fontFamily) {
-        BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-        BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
-        BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
+    val displayFont = remember(project.formatSettings.fontFamily) {
+        resolveBookDisplayFont(project.formatSettings.fontFamily)
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 36.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Modern Pill Chapter Bar
-        item(key = "chapter_bar") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // Unified Chapter Navigator Strip
+        item(key = "chapter_navigator") {
+            ChapterNavigatorStrip(
+                chapterIndex = safeIndex,
+                totalChapters = project.chapters.size,
+                chapterTitle = chapter.title,
+                wordCount = chapterWords,
+                blockCount = chapter.blocks.size,
+                onOpenChapterSheet = { showChapterSheet = true },
+                onPreviousChapter = if (safeIndex > 0) {
+                    { onSelectChapter(safeIndex - 1) }
+                } else {
+                    null
+                },
+                onNextChapter = if (safeIndex < project.chapters.lastIndex) {
+                    { onSelectChapter(safeIndex + 1) }
+                } else {
+                    null
+                }
+            )
+        }
+
+        // Tactile Editorial Paper Sheet
+        item(key = "manuscript_sheet") {
+            Surface(
+                shape = EditorCanvasShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = ModernPillShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                Column(
                     modifier = Modifier
-                        .clip(ModernPillShape)
-                        .clickable { showChapterSheet = true }
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Chapter Heading Section
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(ModernInnerShape)
+                            .clickable { editingChapterHeader = true }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "CHAPTER ${formatChapterBadgeNumber(safeIndex)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    letterSpacing = 1.2.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit chapter heading",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+
                         Text(
-                            text = "Ch. ${safeIndex + 1} of ${project.chapters.size} · Chapters",
-                            style = MaterialTheme.typography.labelLarge
+                            text = chapter.title,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = displayFont),
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Switch chapters",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+
+                        if (chapter.subtitle.isNotBlank()) {
+                            Text(
+                                text = chapter.subtitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = displayFont,
+                                    fontStyle = FontStyle.Italic
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(42.dp)
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.outline)
                         )
                     }
-                }
-                TextButton(
-                    onClick = { editingChapterHeader = true },
-                    shape = ModernPillShape
-                ) {
-                    Text(
-                        text = "Edit heading",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    if (chapter.blocks.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Blank chapter",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Use the dock below to add your opening paragraph or subheading.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            chapter.blocks.forEachIndexed { idx, block ->
+                                val prevType = chapter.blocks.getOrNull(idx - 1)?.type
+                                val shouldIndent = block.type == BlockType.PARAGRAPH &&
+                                    project.formatSettings.firstLineIndentInches > 0.04f &&
+                                    !(project.formatSettings.noIndentFirstParagraph &&
+                                        (idx == 0 || prevType == BlockType.SUBHEADING || prevType == BlockType.SCENE_BREAK))
+
+                                ManuscriptBlockRow(
+                                    block = block,
+                                    displayFont = displayFont,
+                                    sceneBreakSymbol = project.formatSettings.sceneBreakSymbol,
+                                    applyFirstLineIndent = shouldIndent,
+                                    onClick = { editingBlockId = block.id }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Seamless Crisp Reading Canvas
-        item(key = "chapter_heading") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { editingChapterHeader = true }
-                    .padding(horizontal = 24.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        // Modern Quick-Insert Block Dock
+        item(key = "add_block_dock") {
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = chapter.title,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontFamily = displayFont),
-                    textAlign = TextAlign.Center
-                )
-                if (chapter.subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        text = chapter.subtitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = displayFont,
-                            fontStyle = FontStyle.Italic
+                        text = "ADD TO CHAPTER",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        modifier = Modifier.padding(horizontal = 2.dp)
                     )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .width(36.dp)
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outline)
-                )
-            }
-        }
-
-        item(key = "chapter_blocks") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                chapter.blocks.forEach { block ->
-                    ManuscriptBlockRow(
-                        block = block,
-                        displayFont = displayFont,
-                        sceneBreakSymbol = project.formatSettings.sceneBreakSymbol,
-                        onClick = { editingBlockId = block.id }
-                    )
-                }
-            }
-        }
-
-        // Clean Pill Add-Block Row
-        item(key = "add_block_row") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.PARAGRAPH) },
-                    modifier = Modifier.weight(1.2f),
-                    shape = ModernPillShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    contentPadding = PaddingValues(vertical = 10.dp)
-                ) {
-                    Text("+ Paragraph", style = MaterialTheme.typography.labelLarge)
-                }
-                FilledTonalButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.SUBHEADING) },
-                    modifier = Modifier.weight(1f),
-                    shape = ModernPillShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    contentPadding = PaddingValues(vertical = 10.dp)
-                ) {
-                    Text("+ Subhead", style = MaterialTheme.typography.labelLarge)
-                }
-                FilledTonalButton(
-                    onClick = { onAddBlock(safeIndex, null, BlockType.SCENE_BREAK) },
-                    modifier = Modifier.weight(0.9f),
-                    shape = ModernPillShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    contentPadding = PaddingValues(vertical = 10.dp)
-                ) {
-                    Text("+ Break", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickInsertChip(
+                            label = "Paragraph",
+                            icon = Icons.AutoMirrored.Rounded.ShortText,
+                            onClick = { onAddBlock(safeIndex, null, BlockType.PARAGRAPH) }
+                        )
+                        QuickInsertChip(
+                            label = "Subhead",
+                            icon = Icons.Rounded.Title,
+                            onClick = { onAddBlock(safeIndex, null, BlockType.SUBHEADING) }
+                        )
+                        QuickInsertChip(
+                            label = "Quote",
+                            icon = Icons.Rounded.FormatQuote,
+                            onClick = { onAddBlock(safeIndex, null, BlockType.BLOCKQUOTE) }
+                        )
+                        QuickInsertChip(
+                            label = "Scene break",
+                            icon = Icons.Rounded.HorizontalRule,
+                            onClick = { onAddBlock(safeIndex, null, BlockType.SCENE_BREAK) }
+                        )
+                    }
                 }
             }
         }
@@ -403,11 +516,7 @@ private fun ManuscriptTextEditor(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     project.chapters.forEachIndexed { idx, ch ->
                         val isCurrent = idx == safeIndex
-                        val chapterWords = remember(ch) {
-                            ch.blocks.sumOf { blk ->
-                                blk.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
-                            }
-                        }
+                        val chWords = remember(ch) { countChapterWords(ch) }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -474,7 +583,7 @@ private fun ManuscriptTextEditor(
                                     }
                                 }
                                 Text(
-                                    text = "${ch.blocks.size} blocks · ${formatCompactWordCount(chapterWords)} words",
+                                    text = "${ch.blocks.size} blocks · ${formatCompactWordCount(chWords)} words",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -530,55 +639,81 @@ private fun ManuscriptTextEditor(
         }
     }
 
-    // Chapter Header Edit Dialog
+    // Chapter Heading Bottom Sheet
     if (editingChapterHeader) {
         var titleDraft by rememberSaveable(chapter.id) { mutableStateOf(chapter.title) }
         var subDraft by rememberSaveable(chapter.id) { mutableStateOf(chapter.subtitle) }
-        AlertDialog(
-            onDismissRequest = { editingChapterHeader = false },
-            shape = ModernDialogShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Chapter heading", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = titleDraft,
-                        onValueChange = { titleDraft = it },
-                        label = { Text("Title") },
-                        singleLine = true,
-                        shape = ModernInnerShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = subDraft,
-                        onValueChange = { subDraft = it },
-                        label = { Text("Subtitle (optional)") },
-                        singleLine = true,
-                        shape = ModernInnerShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onUpdateChapterHeader(safeIndex, titleDraft.trim(), subDraft.trim())
-                        editingChapterHeader = false
-                    },
-                    shape = ModernPillShape
+        val focusManager = LocalFocusManager.current
+        val textFieldColors = modernOutlinedTextFieldColors()
+
+        ModernModalSheet(
+            title = "Chapter heading",
+            subtitle = "Chapter ${safeIndex + 1} of ${project.chapters.size}",
+            icon = Icons.Rounded.Title,
+            onDismiss = { editingChapterHeader = false },
+            footer = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { editingChapterHeader = false },
-                    shape = ModernPillShape
-                ) {
-                    Text("Cancel")
+                    OutlinedButton(
+                        onClick = { editingChapterHeader = false },
+                        modifier = Modifier.weight(1f),
+                        shape = ModernPillShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            onUpdateChapterHeader(safeIndex, titleDraft.trim(), subDraft.trim())
+                            editingChapterHeader = false
+                        },
+                        modifier = Modifier.weight(1.35f),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save heading")
+                    }
                 }
             }
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = titleDraft,
+                    onValueChange = { titleDraft = it },
+                    label = { Text("Chapter title") },
+                    singleLine = true,
+                    shape = ModernInnerShape,
+                    colors = textFieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewOnFocus(titleDraft.length)
+                )
+                OutlinedTextField(
+                    value = subDraft,
+                    onValueChange = { subDraft = it },
+                    label = { Text("Subtitle (optional)") },
+                    singleLine = true,
+                    shape = ModernInnerShape,
+                    colors = textFieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewOnFocus(subDraft.length)
+                )
+            }
+        }
     }
 
     // Focused Block Editor Sheet
@@ -590,6 +725,7 @@ private fun ManuscriptTextEditor(
         val draftWordCount = remember(textDraft) {
             textDraft.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
         }
+        val textFieldColors = modernOutlinedTextFieldColors()
 
         ModernModalSheet(
             title = "Edit block",
@@ -656,7 +792,10 @@ private fun ManuscriptTextEditor(
                         minLines = 5,
                         maxLines = 12,
                         shape = ModernInnerShape,
-                        modifier = Modifier.fillMaxWidth()
+                        colors = textFieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewOnFocus(textDraft.length)
                     )
                     Row(
                         modifier = Modifier
@@ -876,10 +1015,181 @@ private fun ManuscriptTextEditor(
 }
 
 @Composable
+private fun ChapterNavigatorStrip(
+    chapterIndex: Int,
+    totalChapters: Int,
+    chapterTitle: String,
+    wordCount: Int,
+    blockCount: Int,
+    onOpenChapterSheet: () -> Unit,
+    onPreviousChapter: (() -> Unit)?,
+    onNextChapter: (() -> Unit)?
+) {
+    Surface(
+        shape = ModernCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(ModernInnerShape)
+                    .clickable(onClick = onOpenChapterSheet)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${chapterIndex + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = chapterTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Open chapter list",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = "Ch. ${chapterIndex + 1} of $totalChapters · ${formatCompactWordCount(wordCount)} words · $blockCount blocks",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (totalChapters > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = onPreviousChapter != null) { onPreviousChapter?.invoke() }
+                            .semantics { contentDescription = "Previous chapter" }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronLeft,
+                                contentDescription = null,
+                                tint = if (onPreviousChapter != null) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = onNextChapter != null) { onNextChapter?.invoke() }
+                            .semantics { contentDescription = "Next chapter" }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = if (onNextChapter != null) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickInsertChip(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = ModernPillShape,
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .clip(ModernPillShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 private fun ManuscriptBlockRow(
     block: ContentBlock,
     displayFont: FontFamily,
     sceneBreakSymbol: String,
+    applyFirstLineIndent: Boolean,
     onClick: () -> Unit
 ) {
     Box(
@@ -887,22 +1197,29 @@ private fun ManuscriptBlockRow(
             .fillMaxWidth()
             .clip(ModernInnerShape)
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 6.dp)
+            .padding(vertical = 8.dp, horizontal = 8.dp)
     ) {
         when (block.type) {
             BlockType.SUBHEADING -> {
                 Text(
-                    text = block.text.ifBlank { "(Tap to add subheading...)" },
+                    text = block.text.ifBlank { "(Tap to add subheading…)" },
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = displayFont,
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
                 )
             }
             BlockType.BLOCKQUOTE -> {
-                Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(vertical = 2.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .width(2.5.dp)
@@ -912,10 +1229,11 @@ private fun ManuscriptBlockRow(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = block.text.ifBlank { "(Tap to write quote...)" },
+                        text = block.text.ifBlank { "(Tap to write quote…)" },
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = displayFont,
-                            fontStyle = FontStyle.Italic
+                            fontStyle = FontStyle.Italic,
+                            lineHeight = 23.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
@@ -923,30 +1241,68 @@ private fun ManuscriptBlockRow(
                 }
             }
             BlockType.SCENE_BREAK -> {
-                Text(
-                    text = sceneBreakSymbol.ifBlank { "* * *" },
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = displayFont,
-                        textAlign = TextAlign.Center
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                )
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ModernHairline(modifier = Modifier.weight(1f))
+                    Text(
+                        text = sceneBreakSymbol.ifBlank { "* * *" },
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = displayFont,
+                            letterSpacing = 1.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ModernHairline(modifier = Modifier.weight(1f))
+                }
             }
             BlockType.LIST_ITEM -> {
-                Text(
-                    text = "·  ${block.text.ifBlank { "(Tap to write item...)" }}",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = displayFont),
-                    color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 9.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                    )
+                    Text(
+                        text = block.text.ifBlank { "(Tap to write item…)" },
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = displayFont,
+                            lineHeight = 25.sp
+                        ),
+                        color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
             BlockType.PARAGRAPH -> {
+                val content = block.text.ifBlank { "(Tap to write paragraph…)" }
+                val paragraphText = remember(content, applyFirstLineIndent) {
+                    buildAnnotatedString {
+                        withStyle(
+                            ParagraphStyle(
+                                textIndent = if (applyFirstLineIndent) TextIndent(firstLine = 18.sp) else TextIndent.None
+                            )
+                        ) {
+                            append(content)
+                        }
+                    }
+                }
                 Text(
-                    text = block.text.ifBlank { "(Tap to write paragraph...)" },
-                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = displayFont),
+                    text = paragraphText,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = displayFont,
+                        lineHeight = 26.sp
+                    ),
                     color = if (block.text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -966,33 +1322,33 @@ private fun FormatAndLayoutControls(
     var showMargins by rememberSaveable { mutableStateOf(false) }
     var showStructure by rememberSaveable { mutableStateOf(false) }
 
-    val marginsSummary = String.format(
-        Locale.US,
-        "%.2f\" inner · %.2f\" outer · %.2f\" indent",
-        settings.marginInnerInches,
-        settings.marginOuterInches,
-        settings.firstLineIndentInches
-    )
-    val structureSummary = buildList {
-        if (settings.includeTitlePage) add("Title")
-        if (settings.includeCopyrightPage) add("Copyright")
-        if (settings.includeTableOfContents) add("TOC")
-        if (settings.showPageNumbers) add("Pages")
-    }.joinToString(" · ").ifBlank { "Minimal" }
+    val marginsSummary = remember(settings) { formatMarginsSummary(settings) }
+    val structureSummary = remember(settings) { formatStructureSummary(settings) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Publishing Presets
+        // 1. Live Typography & Page Specimen Card
+        item(key = "live_specimen") {
+            LiveTypographySpecimenCard(
+                settings = settings,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+        }
+
+        // 2. Publishing Presets Carousel
         item(key = "presets") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Preset",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "PUBLISHING PRESET",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 22.dp)
                 )
                 Row(
                     modifier = Modifier
@@ -1005,10 +1361,10 @@ private fun FormatAndLayoutControls(
                         val selected = settings.preset == preset
                         Surface(
                             modifier = Modifier
-                                .width(148.dp)
-                                .clip(ModernInnerShape)
+                                .width(156.dp)
+                                .clip(ModernCardShape)
                                 .clickable { onApplyPreset(preset) },
-                            shape = ModernInnerShape,
+                            shape = ModernCardShape,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -1017,30 +1373,68 @@ private fun FormatAndLayoutControls(
                             border = if (selected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = preset.shortLabel,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = ModernPillShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        }
+                                    ) {
+                                        Text(
+                                            text = preset.recommendedExport.extension.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
                                     }
-                                )
-                                Text(
-                                    text = preset.trimSummary,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected preset",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = preset.shortLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = preset.trimSummary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1048,7 +1442,7 @@ private fun FormatAndLayoutControls(
             }
         }
 
-        // 2. Typography Tonal Card
+        // 3. Typography Tonal Card
         item(key = "typography") {
             Surface(
                 modifier = Modifier.padding(horizontal = 20.dp),
@@ -1060,25 +1454,43 @@ private fun FormatAndLayoutControls(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
-                    Text("Typography", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LayoutCardIconBadge(icon = Icons.Rounded.FormatSize)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = "Typography",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${settings.fontFamily.displayName} · ${String.format(Locale.US, "%.1f pt", settings.fontSizePt)} · ${String.format(Locale.US, "%.2f×", settings.lineSpacing)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         BookFontFamily.entries.forEach { family ->
-                            val specimenFont = when (family) {
-                                BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
-                                BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
-                                BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
-                            }
                             ModernPillChip(
                                 label = family.displayName,
                                 selected = settings.fontFamily == family,
                                 onClick = { onUpdateFormat { it.copy(fontFamily = family) } },
-                                fontFamily = specimenFont
+                                fontFamily = resolveBookDisplayFont(family)
                             )
                         }
                     }
@@ -1109,20 +1521,27 @@ private fun FormatAndLayoutControls(
             }
         }
 
-        // 3. Collapsible Margins & Indentation Card
+        // 4. Collapsible Margins & Indentation Card
         item(key = "margins_accordion") {
             ModernExpandableCard(
                 title = "Margins & indentation",
                 summary = marginsSummary,
+                icon = Icons.Rounded.SpaceBar,
                 expanded = showMargins,
                 onToggle = { showMargins = !showMargins },
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
-                Text(
-                    text = "Trim size: ${String.format(Locale.US, "%.2f", settings.pageWidthInches)}\" × ${String.format(Locale.US, "%.2f", settings.pageHeightInches)}\"",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    shape = ModernPillShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Text(
+                        text = "Trim ${String.format(Locale.US, "%.2f", settings.pageWidthInches)}\" × ${String.format(Locale.US, "%.2f", settings.pageHeightInches)}\"",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
                 LabeledSlider(
                     label = "Inner / gutter margin",
                     valueText = String.format(Locale.US, "%.2f in", settings.marginInnerInches),
@@ -1171,12 +1590,14 @@ private fun FormatAndLayoutControls(
                     onChange = { v -> onPreviewFormat { it.copy(paragraphSpacingPt = v.roundToInt().toFloat()) } },
                     onChangeFinished = onCommitFormatDrag
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Mirror margins",
                     subtitle = "Swap inner and outer gutters on odd and even print pages",
                     checked = settings.mirrorMargins,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(mirrorMargins = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Flush opening paragraph",
                     subtitle = "Remove first-line indent right after headings and breaks",
@@ -1186,11 +1607,12 @@ private fun FormatAndLayoutControls(
             }
         }
 
-        // 4. Collapsible Book Structure & Front Matter Card
+        // 5. Collapsible Book Structure & Front Matter Card
         item(key = "structure_accordion") {
             ModernExpandableCard(
                 title = "Book structure & front matter",
                 summary = structureSummary,
+                icon = Icons.Rounded.AutoStories,
                 expanded = showStructure,
                 onToggle = { showStructure = !showStructure },
                 modifier = Modifier.padding(horizontal = 20.dp)
@@ -1201,36 +1623,42 @@ private fun FormatAndLayoutControls(
                     checked = settings.includeTitlePage,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeTitlePage = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Copyright page",
                     subtitle = "Publishing rights and ISBN notice",
                     checked = settings.includeCopyrightPage,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeCopyrightPage = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Table of contents",
                     subtitle = "Hyperlinked EPUB contents and print contents page",
                     checked = settings.includeTableOfContents,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(includeTableOfContents = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Running headers",
                     subtitle = "Title and chapter headers on body pages",
                     checked = settings.showRunningHeaders,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(showRunningHeaders = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Page numbers",
                     subtitle = "Centered footer numbering on print pages",
                     checked = settings.showPageNumbers,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(showPageNumbers = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Smart typography",
                     subtitle = "Curly quotes, em dashes, and ellipses",
                     checked = settings.useSmartTypography,
                     onCheckedChange = { c -> onUpdateFormat { it.copy(useSmartTypography = c) } }
                 )
+                ModernHairline()
                 SettingToggleRow(
                     title = "Chapter drop caps (EPUB)",
                     subtitle = "Opening letter styling in reflowable e-books",
@@ -1238,22 +1666,180 @@ private fun FormatAndLayoutControls(
                     onCheckedChange = { c -> onUpdateFormat { it.copy(useDropCaps = c) } }
                 )
 
-                Text(
-                    text = "Scene break ornament",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                ModernHairline()
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Scene break ornament",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("* * *", "#", "§", "—").forEach { sym ->
+                            ModernPillChip(
+                                label = sym,
+                                selected = settings.sceneBreakSymbol == sym,
+                                onClick = { onUpdateFormat { it.copy(sceneBreakSymbol = sym) } }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveTypographySpecimenCard(
+    settings: FormatSettings,
+    modifier: Modifier = Modifier
+) {
+    val specimenFont = remember(settings.fontFamily) { resolveBookDisplayFont(settings.fontFamily) }
+    val specimenAlign = when (settings.textAlignment) {
+        BookTextAlignment.JUSTIFIED -> TextAlign.Justify
+        BookTextAlignment.LEFT -> TextAlign.Start
+        BookTextAlignment.CENTER -> TextAlign.Center
+        BookTextAlignment.RIGHT -> TextAlign.End
+    }
+    val previewFontSize = (settings.fontSizePt * 1.12f).coerceIn(11f, 17f).sp
+    val previewLineHeight = (previewFontSize.value * settings.lineSpacing).sp
+    val indentSp = (settings.firstLineIndentInches * 54f).coerceIn(0f, 32f).sp
+    val secondPara = remember(indentSp) {
+        buildAnnotatedString {
+            withStyle(
+                ParagraphStyle(
+                    textIndent = if (indentSp.value > 0f) TextIndent(firstLine = indentSp) else TextIndent.None
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("* * *", "#", "§", "—").forEach { sym ->
-                        ModernPillChip(
-                            label = sym,
-                            selected = settings.sceneBreakSymbol == sym,
-                            onClick = { onUpdateFormat { it.copy(sceneBreakSymbol = sym) } }
+            ) {
+                append("Every margin, indent, and line measure updates immediately before you export.")
+            }
+        }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = EditorCanvasShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "LIVE SPECIMEN",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 0.9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = ModernPillShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Text(
+                            text = settings.preset.shortLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = ModernPillShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Text(
+                            text = "${String.format(Locale.US, "%.1f", settings.fontSizePt)} pt",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
+
+            Surface(
+                shape = ModernInnerShape,
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(
+                        (settings.paragraphSpacingPt * 0.55f).coerceIn(2f, 10f).dp
+                    )
+                ) {
+                    Text(
+                        text = if (settings.useSmartTypography) {
+                            "“The press stood quiet at dawn”—ink drying across crisp folio sheets."
+                        } else {
+                            "\"The press stood quiet at dawn\"--ink drying across crisp folio sheets."
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = specimenFont,
+                            fontSize = previewFontSize,
+                            lineHeight = previewLineHeight,
+                            textAlign = specimenAlign
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = secondPara,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = specimenFont,
+                            fontSize = previewFontSize,
+                            lineHeight = previewLineHeight,
+                            textAlign = specimenAlign
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = settings.sceneBreakSymbol.ifBlank { "* * *" },
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = specimenFont,
+                            letterSpacing = 1.4.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LayoutCardIconBadge(icon: ImageVector) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(38.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -1341,6 +1927,7 @@ private fun SlidingAlignmentSelector(
 private fun ModernExpandableCard(
     title: String,
     summary: String,
+    icon: ImageVector,
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1357,17 +1944,20 @@ private fun ModernExpandableCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                LayoutCardIconBadge(icon = icon)
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -1382,15 +1972,18 @@ private fun ModernExpandableCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(160)) + fadeOut(animationSpec = tween(130))
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ModernHairline()
-                    Spacer(modifier = Modifier.height(2.dp))
                     content()
                 }
             }
@@ -1419,17 +2012,25 @@ private fun LabeledSlider(
         }
     }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Surface(
+                shape = ModernPillShape,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                )
+            }
         }
         Slider(
             state = sliderState,
@@ -1452,14 +2053,17 @@ private fun SettingToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .clip(ModernInnerShape)
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1467,3 +2071,32 @@ private fun SettingToggleRow(
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
+
+private fun resolveBookDisplayFont(family: BookFontFamily): FontFamily = when (family) {
+    BookFontFamily.BOOK_SERIF, BookFontFamily.CLASSIC_TIMES -> FontFamily.Serif
+    BookFontFamily.MODERN_SANS -> GoogleSansFontFamily
+    BookFontFamily.MANUSCRIPT_MONO -> FontFamily.Monospace
+}
+
+internal fun countChapterWords(chapter: ManuscriptChapter): Int =
+    chapter.blocks.sumOf { blk ->
+        blk.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+    }
+
+internal fun formatChapterBadgeNumber(index: Int): String =
+    String.format(Locale.US, "%02d", (index + 1).coerceAtLeast(1))
+
+internal fun formatMarginsSummary(settings: FormatSettings): String = String.format(
+    Locale.US,
+    "%.2f\" inner · %.2f\" outer · %.2f\" indent",
+    settings.marginInnerInches,
+    settings.marginOuterInches,
+    settings.firstLineIndentInches
+)
+
+internal fun formatStructureSummary(settings: FormatSettings): String = buildList {
+    if (settings.includeTitlePage) add("Title")
+    if (settings.includeCopyrightPage) add("Copyright")
+    if (settings.includeTableOfContents) add("TOC")
+    if (settings.showPageNumbers) add("Pages")
+}.joinToString(" · ").ifBlank { "Minimal" }
