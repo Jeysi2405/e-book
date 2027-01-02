@@ -3,19 +3,19 @@ package com.foliopress.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,13 +25,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -53,16 +54,15 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,7 +73,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -87,6 +86,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -94,11 +95,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foliopress.app.BuildConfig
@@ -109,6 +112,10 @@ import com.foliopress.app.domain.PublishingPreset
 import com.foliopress.app.ui.theme.LocalIsDarkTheme
 import java.io.File
 import java.util.Locale
+
+private val SettingsHeroShape = RoundedCornerShape(22.dp)
+private val SettingsGroupShape = RoundedCornerShape(18.dp)
+private val SettingsTileShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,9 +146,9 @@ fun SettingsScreen(
     )
 
     var showPresetSheet by rememberSaveable { mutableStateOf(false) }
-    var showDefaultsDialog by rememberSaveable { mutableStateOf(false) }
+    var showDefaultsSheet by rememberSaveable { mutableStateOf(false) }
     var showReleaseHistorySheet by rememberSaveable { mutableStateOf(false) }
-    var showResetConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showResetConfirmSheet by rememberSaveable { mutableStateOf(false) }
 
     val settings = state.appSettings
     val storage = state.storageStats
@@ -158,11 +165,29 @@ fun SettingsScreen(
                         navigationIconContentColor = MaterialTheme.colorScheme.onBackground
                     ),
                     navigationIcon = {
-                        IconButton(onClick = onClose) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back"
-                            )
+                        Box(
+                            modifier = Modifier.padding(start = 12.dp, end = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onClose)
+                                    .semantics { contentDescription = "Back" }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                         }
                     },
                     title = {
@@ -187,34 +212,38 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // 1. Appearance
+            // 1. FolioPress Identity & Live Updates Hero Card
+            SettingsIdentityHeroCard(
+                state = state,
+                onCheckUpdates = onCheckUpdates,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate,
+                onOpenWhatsNew = { showReleaseHistorySheet = true }
+            )
+
+            // 2. Appearance (Visual Theme Cards)
             SettingsSection(title = "Appearance") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        SettingsIconBadge(
-                            icon = when (settings.themeMode) {
-                                AppThemeMode.SYSTEM -> Icons.Rounded.Contrast
-                                AppThemeMode.LIGHT -> Icons.Rounded.LightMode
-                                AppThemeMode.DARK -> Icons.Rounded.DarkMode
-                            }
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text("Theme", style = MaterialTheme.typography.titleSmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "App theme",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Text(
                                 text = settings.themeMode.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
@@ -223,26 +252,33 @@ fun SettingsScreen(
                         }
                     }
 
-                    InlineSegmentedSelector(
-                        options = AppThemeMode.entries.map { it.label },
-                        selectedIndex = AppThemeMode.entries.indexOf(settings.themeMode).coerceAtLeast(0),
-                        onSelect = { idx ->
-                            onSelectThemeMode(AppThemeMode.entries[idx])
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            ThemePreviewTile(
+                                mode = mode,
+                                selected = settings.themeMode == mode,
+                                onClick = { onSelectThemeMode(mode) },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
+                    }
                 }
             }
 
-            // 2. Import & Publishing Defaults
-            SettingsSection(title = "Import & publishing") {
+            // 3. Publishing Defaults
+            SettingsSection(title = "Publishing defaults") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsNavigationRow(
                         icon = Icons.Rounded.AutoStories,
                         title = "Default format preset",
-                        subtitle = settings.defaultImportPreset.shortLabel,
+                        subtitle = settings.defaultImportPreset.trimSummary,
+                        trailingBadge = settings.defaultImportPreset.shortLabel,
                         onClick = { showPresetSheet = true }
                     )
-                    ModernHairline(modifier = Modifier.padding(start = 64.dp, end = 16.dp))
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
                     SettingsToggleRow(
                         icon = Icons.Rounded.Spellcheck,
                         title = "Proofread on import",
@@ -250,23 +286,24 @@ fun SettingsScreen(
                         checked = settings.autoFixOnImport,
                         onCheckedChange = onToggleAutoFixOnImport
                     )
-                    ModernHairline(modifier = Modifier.padding(start = 64.dp, end = 16.dp))
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
                     val defaultsSummary = remember(settings.defaultAuthorName, settings.defaultPublisher) {
-                        val parts = listOf(settings.defaultAuthorName, settings.defaultPublisher)
-                            .filter { it.isNotBlank() }
-                        if (parts.isEmpty()) "Not set" else parts.joinToString(" · ")
+                        formatAuthorPublisherSummary(
+                            author = settings.defaultAuthorName,
+                            publisher = settings.defaultPublisher
+                        )
                     }
                     SettingsNavigationRow(
                         icon = Icons.Rounded.Person,
-                        title = "Author & publisher defaults",
+                        title = "Author & publisher",
                         subtitle = defaultsSummary,
-                        onClick = { showDefaultsDialog = true }
+                        onClick = { showDefaultsSheet = true }
                     )
                 }
             }
 
-            // 3. Preview
-            SettingsSection(title = "Preview") {
+            // 4. Preview & Reader
+            SettingsSection(title = "Preview & reader") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.GridOn,
@@ -275,68 +312,120 @@ fun SettingsScreen(
                         checked = settings.defaultShowMarginGuides,
                         onCheckedChange = onToggleDefaultMarginGuides
                     )
-                    ModernHairline(modifier = Modifier.padding(start = 64.dp, end = 16.dp))
-                    Row(
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        SettingsIconBadge(icon = Icons.Rounded.Book)
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Kindle reading paper", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = settings.defaultKindlePaper.label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            SettingsIconBadge(icon = Icons.Rounded.Book)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Kindle reading paper",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Default surface tone for reflowable preview",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             KindlePaperTheme.entries.forEach { paper ->
-                                val selected = settings.defaultKindlePaper == paper
-                                val swatchColor = when (paper) {
-                                    KindlePaperTheme.PAPERWHITE -> Color(0xFFFFFFFF)
-                                    KindlePaperTheme.SEPIA -> Color(0xFFF4ECDC)
-                                    KindlePaperTheme.NIGHT -> Color(0xFF141418)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onSelectDefaultKindlePaper(paper) }
-                                        .semantics { contentDescription = "${paper.label} paper" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(swatchColor)
-                                            .border(
-                                                width = if (selected) 2.2.dp else 1.dp,
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.onBackground
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline
-                                                },
-                                                shape = CircleShape
-                                            )
-                                    )
-                                }
+                                KindlePaperSpecimenTile(
+                                    paper = paper,
+                                    selected = settings.defaultKindlePaper == paper,
+                                    onClick = { onSelectDefaultKindlePaper(paper) },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // 4. Storage
-            SettingsSection(title = "Storage") {
+            // 5. Storage & Cache
+            SettingsSection(title = "Storage & cache") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    val bookWord = if (storage.manuscriptCount == 1) "manuscript" else "manuscripts"
+                    val totalBytes = storage.manuscriptBytes + storage.cacheBytes
+                    val libraryShare = calculateLibraryStorageShare(storage.manuscriptBytes, storage.cacheBytes)
+                    val animatedShare by animateFloatAsState(
+                        targetValue = libraryShare,
+                        animationSpec = tween(durationMillis = 320),
+                        label = "storage_share_bar"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Local footprint",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = formatByteCount(totalBytes),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(ModernPillShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                        ) {
+                            if (totalBytes > 0L) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    if (animatedShare > 0.01f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .weight(animatedShare.coerceIn(0.02f, 1f))
+                                                .background(MaterialTheme.colorScheme.onSurface)
+                                        )
+                                    }
+                                    val cacheShare = (1f - animatedShare).coerceAtLeast(0f)
+                                    if (cacheShare > 0.01f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .weight(cacheShare.coerceIn(0.02f, 1f))
+                                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -349,15 +438,21 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text("Saved library", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "${storage.manuscriptCount} $bookWord · ${formatByteCount(storage.manuscriptBytes)}",
+                                text = "Saved library",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${formatManuscriptCountLabel(storage.manuscriptCount)} · ${formatByteCount(storage.manuscriptBytes)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    ModernHairline(modifier = Modifier.padding(start = 64.dp, end = 16.dp))
+
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -370,7 +465,11 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text("Temporary cache", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Temporary cache",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Text(
                                 text = if (storage.cacheBytes > 0L) {
                                     "${storage.cacheFileCount} cached files · ${formatByteCount(storage.cacheBytes)}"
@@ -389,6 +488,7 @@ fun SettingsScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text("Clear", style = MaterialTheme.typography.labelMedium)
@@ -397,204 +497,22 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Updates & About
-            SettingsSection(title = "Updates & about") {
+            // 6. About & Maintenance
+            SettingsSection(title = "About & maintenance") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // Identity & Update Status
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            FolioPressMonochromeMark(modifier = Modifier.size(44.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text("FolioPress", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            val statusPillText = when {
-                                state.isCheckingUpdate -> "Checking"
-                                state.availableUpdate != null -> "v${state.availableUpdate.versionName}"
-                                state.updateStatusMessage?.contains("latest", ignoreCase = true) == true -> "Latest"
-                                else -> null
-                            }
-                            if (statusPillText != null) {
-                                val highlight = state.availableUpdate != null
-                                Surface(
-                                    shape = ModernPillShape,
-                                    color = if (highlight) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                    }
-                                ) {
-                                    Text(
-                                        text = statusPillText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (highlight) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        state.updateStatusMessage?.let { msg ->
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        state.availableUpdate?.let { update ->
-                            if (update.releaseNotes.isNotBlank()) {
-                                Surface(
-                                    shape = ModernInnerShape,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
-                                ) {
-                                    Text(
-                                        text = update.releaseNotes,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp)
-                                    )
-                                }
-                            }
-
-                            state.downloadProgress?.let { progress ->
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = if (state.downloadedUpdateFile != null) "Ready to install" else "Downloading update",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "${(progress * 100f).toInt().coerceIn(0, 100)}%",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = { progress.coerceIn(0f, 1f) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(5.dp)
-                                            .clip(ModernPillShape),
-                                        strokeCap = StrokeCap.Round
-                                    )
-                                }
-                            }
-
-                            if (state.downloadedUpdateFile != null) {
-                                Button(
-                                    onClick = { onInstallUpdate(state.downloadedUpdateFile) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = ModernPillShape,
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SystemUpdateAlt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Install v${update.versionName}")
-                                }
-                            } else {
-                                Button(
-                                    onClick = onDownloadUpdate,
-                                    enabled = state.downloadProgress == null,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = ModernPillShape,
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        if (state.downloadProgress != null) {
-                                            "Downloading v${update.versionName}..."
-                                        } else {
-                                            "Download v${update.versionName}"
-                                        }
-                                    )
-                                }
-                            }
-                        } ?: run {
-                            FilledTonalButton(
-                                onClick = onCheckUpdates,
-                                enabled = !state.isCheckingUpdate,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = ModernPillShape,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                contentPadding = PaddingValues(vertical = 12.dp)
-                            ) {
-                                if (state.isCheckingUpdate) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Checking for updates...")
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Check for updates")
-                                }
-                            }
-                        }
-                    }
-
-                    ModernHairline(modifier = Modifier.padding(horizontal = 16.dp))
-
                     val latestEntry = AppUpdateManager.IN_APP_CHANGELOG.firstOrNull()
                     SettingsNavigationRow(
                         icon = Icons.Rounded.History,
                         title = "What's new",
                         subtitle = if (latestEntry != null) {
-                            "v${latestEntry.version} · ${AppUpdateManager.IN_APP_CHANGELOG.size} releases"
+                            "${AppUpdateManager.IN_APP_CHANGELOG.size} releases in history"
                         } else {
                             "Release history"
                         },
+                        trailingBadge = latestEntry?.let { "v${it.version}" },
                         onClick = { showReleaseHistorySheet = true }
                     )
-
-                    ModernHairline(modifier = Modifier.padding(start = 64.dp, end = 16.dp))
-
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
                     SettingsNavigationRow(
                         icon = Icons.Rounded.Code,
                         title = "GitHub releases",
@@ -602,27 +520,17 @@ fun SettingsScreen(
                         trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
                         onClick = onOpenGitHubReleases
                     )
-                }
-            }
-
-            // Quiet Reset Action
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                TextButton(
-                    onClick = { showResetConfirmDialog = true },
-                    shape = ModernPillShape
-                ) {
-                    Text(
-                        text = "Reset preferences",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ModernHairline(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
+                    SettingsNavigationRow(
+                        icon = Icons.Rounded.RestartAlt,
+                        title = "Reset preferences",
+                        subtitle = "Restore theme, import, and preview defaults",
+                        onClick = { showResetConfirmSheet = true }
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 
@@ -733,64 +641,119 @@ fun SettingsScreen(
         }
     }
 
-    // Author & Publisher Defaults Dialog
-    if (showDefaultsDialog) {
-        var draftAuthor by rememberSaveable(showDefaultsDialog) { mutableStateOf(settings.defaultAuthorName) }
-        var draftPublisher by rememberSaveable(showDefaultsDialog) { mutableStateOf(settings.defaultPublisher) }
+    // Author & Publisher Defaults Sheet (upgraded from AlertDialog to ModernModalSheet with focus visibility)
+    if (showDefaultsSheet) {
+        var draftAuthor by rememberSaveable(showDefaultsSheet) { mutableStateOf(settings.defaultAuthorName) }
+        var draftPublisher by rememberSaveable(showDefaultsSheet) { mutableStateOf(settings.defaultPublisher) }
+        val focusManager = LocalFocusManager.current
+        val textFieldColors = modernOutlinedTextFieldColors()
 
-        AlertDialog(
-            onDismissRequest = { showDefaultsDialog = false },
-            shape = ModernDialogShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Author & publisher defaults", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ModernModalSheet(
+            title = "Author & publisher",
+            subtitle = "Auto-filled when imported manuscripts omit metadata",
+            icon = Icons.Rounded.Person,
+            onDismiss = { showDefaultsSheet = false },
+            footer = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showDefaultsSheet = false },
+                        modifier = Modifier.weight(1f),
+                        shape = ModernPillShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            onSaveAuthorPublisherDefaults(draftAuthor.trim(), draftPublisher.trim())
+                            showDefaultsSheet = false
+                        },
+                        modifier = Modifier.weight(1.35f),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save defaults")
+                    }
+                }
+            }
+        ) {
+            // Live imprint preview pill
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                     Text(
-                        text = "Used automatically when an imported manuscript does not specify author or imprint metadata.",
+                        text = "IMPRINT PREVIEW",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = draftAuthor.trim().ifBlank { "Author Name" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = draftPublisher.trim().ifBlank { "Independent Press" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = draftAuthor,
-                        onValueChange = { draftAuthor = it },
-                        label = { Text("Default author") },
-                        placeholder = { Text("e.g. Jane Austen") },
-                        singleLine = true,
-                        shape = ModernInnerShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = draftPublisher,
-                        onValueChange = { draftPublisher = it },
-                        label = { Text("Default publisher") },
-                        placeholder = { Text("e.g. Independent Press") },
-                        singleLine = true,
-                        shape = ModernInnerShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showDefaultsDialog = false },
-                    shape = ModernPillShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Text("Cancel")
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSaveAuthorPublisherDefaults(draftAuthor.trim(), draftPublisher.trim())
-                        showDefaultsDialog = false
-                    },
-                    shape = ModernPillShape
-                ) {
-                    Text("Save")
                 }
             }
-        )
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ModernSheetSectionLabel(text = "Default metadata")
+                OutlinedTextField(
+                    value = draftAuthor,
+                    onValueChange = { draftAuthor = it },
+                    label = { Text("Default author") },
+                    placeholder = { Text("e.g. Jane Austen") },
+                    singleLine = true,
+                    shape = ModernInnerShape,
+                    colors = textFieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewOnFocus(draftAuthor.length)
+                )
+                OutlinedTextField(
+                    value = draftPublisher,
+                    onValueChange = { draftPublisher = it },
+                    label = { Text("Default publisher") },
+                    placeholder = { Text("e.g. Independent Press") },
+                    singleLine = true,
+                    shape = ModernInnerShape,
+                    colors = textFieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewOnFocus(draftPublisher.length)
+                )
+            }
+        }
     }
 
     // Release History Modal Sheet
@@ -915,7 +878,11 @@ fun SettingsScreen(
                             )
                         }
 
-                        AnimatedVisibility(visible = showOlderReleases) {
+                        AnimatedVisibility(
+                            visible = showOlderReleases,
+                            enter = expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkVertically(animationSpec = tween(150)) + fadeOut(animationSpec = tween(130))
+                        ) {
                             Column(
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -970,41 +937,614 @@ fun SettingsScreen(
         }
     }
 
-    // Reset Preferences Confirm Dialog
-    if (showResetConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirmDialog = false },
-            shape = ModernDialogShape,
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Reset preferences?", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = "Restores theme, import defaults, and preview settings to defaults. Your saved manuscripts are kept untouched.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showResetConfirmDialog = false },
-                    shape = ModernPillShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    // Reset Preferences Sheet
+    if (showResetConfirmSheet) {
+        ModernModalSheet(
+            title = "Reset preferences?",
+            subtitle = "Your saved manuscripts remain untouched",
+            icon = Icons.Rounded.RestartAlt,
+            onDismiss = { showResetConfirmSheet = false },
+            footer = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Cancel")
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onResetPreferences()
-                        showResetConfirmDialog = false
-                    },
-                    shape = ModernPillShape
-                ) {
-                    Text("Reset")
+                    OutlinedButton(
+                        onClick = { showResetConfirmSheet = false },
+                        modifier = Modifier.weight(1f),
+                        shape = ModernPillShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            onResetPreferences()
+                            showResetConfirmSheet = false
+                        },
+                        modifier = Modifier.weight(1.35f),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text("Reset defaults")
+                    }
                 }
             }
+        ) {
+            Surface(
+                shape = ModernCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = "Restores app theme, default publishing preset, author and publisher metadata, print margin guides, and Kindle reading paper back to their factory defaults.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsIdentityHeroCard(
+    state: FolioUiState,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: (File) -> Unit,
+    onOpenWhatsNew: () -> Unit
+) {
+    val storage = state.storageStats
+    val totalStorage = storage.manuscriptBytes + storage.cacheBytes
+    val isUpToDate = state.updateStatusMessage?.contains("latest", ignoreCase = true) == true
+    val availableUpdate = state.availableUpdate
+    val hasUpdate = availableUpdate != null
+
+    Surface(
+        shape = SettingsHeroShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // App identity + live update badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                FolioPressMonochromeMark(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = RoundedCornerShape(13.dp),
+                            ambientColor = Color.Black.copy(alpha = 0.22f),
+                            spotColor = Color.Black.copy(alpha = 0.22f)
+                        )
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "FolioPress",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                val statusText = when {
+                    state.isCheckingUpdate -> "Checking"
+                    availableUpdate != null -> "v${availableUpdate.versionName}"
+                    isUpToDate -> "Up to date"
+                    else -> null
+                }
+                if (statusText != null) {
+                    Surface(
+                        shape = ModernPillShape,
+                        color = when {
+                            hasUpdate -> MaterialTheme.colorScheme.primary
+                            isUpToDate -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+                            else -> MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = if (isUpToDate && !hasUpdate) {
+                            BorderStroke(0.75.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.30f))
+                        } else {
+                            null
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (isUpToDate && !hasUpdate) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.tertiary)
+                                )
+                            }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = when {
+                                    hasUpdate -> MaterialTheme.colorScheme.onPrimary
+                                    isUpToDate -> MaterialTheme.colorScheme.tertiary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3-column studio telemetry strip
+            Surface(
+                shape = ModernInnerShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsHeroMetric(
+                        value = "${storage.manuscriptCount}",
+                        label = if (storage.manuscriptCount == 1) "Book" else "Books",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(0.75.dp)
+                            .height(24.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    SettingsHeroMetric(
+                        value = formatByteCount(totalStorage),
+                        label = "Storage",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(0.75.dp)
+                            .height(24.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    SettingsHeroMetric(
+                        value = state.appSettings.defaultImportPreset.shortLabel,
+                        label = "Preset",
+                        modifier = Modifier.weight(1.15f)
+                    )
+                }
+            }
+
+            state.updateStatusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            state.availableUpdate?.let { update ->
+                if (update.releaseNotes.isNotBlank()) {
+                    Surface(
+                        shape = ModernInnerShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = update.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp)
+                        )
+                    }
+                }
+
+                state.downloadProgress?.let { progress ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (state.downloadedUpdateFile != null) "Ready to install" else "Downloading update",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${(progress * 100f).toInt().coerceIn(0, 100)}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(ModernPillShape),
+                            strokeCap = StrokeCap.Round
+                        )
+                    }
+                }
+
+                if (state.downloadedUpdateFile != null) {
+                    Button(
+                        onClick = { onInstallUpdate(state.downloadedUpdateFile) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdateAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Install v${update.versionName}")
+                    }
+                } else {
+                    Button(
+                        onClick = onDownloadUpdate,
+                        enabled = state.downloadProgress == null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ModernPillShape,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            if (state.downloadProgress != null) {
+                                "Downloading v${update.versionName}..."
+                            } else {
+                                "Download v${update.versionName}"
+                            }
+                        )
+                    }
+                }
+            } ?: run {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = onCheckUpdates,
+                        enabled = !state.isCheckingUpdate,
+                        modifier = Modifier.weight(1.2f),
+                        shape = ModernPillShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        if (state.isCheckingUpdate) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text("Checking...", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Check updates", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
+
+                    FilledTonalButton(
+                        onClick = onOpenWhatsNew,
+                        modifier = Modifier.weight(1f),
+                        shape = ModernPillShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("What's new", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsHeroMetric(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ThemePreviewTile(
+    mode: AppThemeMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+        label = "theme_tile_border"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
+        },
+        label = "theme_tile_bg"
+    )
+    val icon = when (mode) {
+        AppThemeMode.SYSTEM -> Icons.Rounded.Contrast
+        AppThemeMode.LIGHT -> Icons.Rounded.LightMode
+        AppThemeMode.DARK -> Icons.Rounded.DarkMode
+    }
+
+    Surface(
+        modifier = modifier
+            .clip(SettingsTileShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${mode.label} theme" },
+        shape = SettingsTileShape,
+        color = bgColor,
+        border = BorderStroke(if (selected) 1.4.dp else 0.75.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Miniature UI window graphic
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+            ) {
+                when (mode) {
+                    AppThemeMode.LIGHT -> {
+                        ThemeWindowHalf(isDark = false, modifier = Modifier.fillMaxSize())
+                    }
+                    AppThemeMode.DARK -> {
+                        ThemeWindowHalf(isDark = true, modifier = Modifier.fillMaxSize())
+                    }
+                    AppThemeMode.SYSTEM -> {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            ThemeWindowHalf(isDark = false, modifier = Modifier.weight(1f).fillMaxHeight())
+                            ThemeWindowHalf(isDark = true, modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
+                    }
+                }
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeWindowHalf(
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bg = if (isDark) Color(0xFF121216) else Color(0xFFFFFFFF)
+    val card = if (isDark) Color(0xFF202027) else Color(0xFFF1F1F5)
+    val ink = if (isDark) Color(0xFFE4E4EC) else Color(0xFF1B1B1F)
+    val muted = if (isDark) Color(0xFF5A5A66) else Color(0xFFB8B8C2)
+
+    Column(
+        modifier = modifier
+            .background(bg)
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.55f)
+                .height(4.dp)
+                .clip(ModernPillShape)
+                .background(ink)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(4.dp))
+                .background(card)
+                .padding(4.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.8f)
+                        .height(3.dp)
+                        .clip(ModernPillShape)
+                        .background(muted)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(3.dp)
+                        .clip(ModernPillShape)
+                        .background(muted.copy(alpha = 0.65f))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KindlePaperSpecimenTile(
+    paper: KindlePaperTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (bg, fg, subtleBorder) = when (paper) {
+        KindlePaperTheme.PAPERWHITE -> Triple(Color(0xFFFFFFFF), Color(0xFF141416), Color(0xFFDCDCE3))
+        KindlePaperTheme.SEPIA -> Triple(Color(0xFFF5EEDF), Color(0xFF33291E), Color(0xFFD7C8AE))
+        KindlePaperTheme.NIGHT -> Triple(Color(0xFF131317), Color(0xFFEBEBF0), Color(0xFF2D2D37))
+    }
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else subtleBorder,
+        label = "paper_specimen_border"
+    )
+
+    Surface(
+        modifier = modifier
+            .clip(SettingsTileShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${paper.label} reading paper" },
+        shape = SettingsTileShape,
+        color = bg,
+        border = BorderStroke(if (selected) 1.6.dp else 0.9.dp, borderColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 11.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "Aa",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = fg
+                )
+                Text(
+                    text = paper.label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(fg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = bg,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1016,12 +1556,15 @@ private fun SettingsSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title.uppercase(Locale.US),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                letterSpacing = 0.85.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         Surface(
-            shape = ModernCardShape,
+            shape = SettingsGroupShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -1032,19 +1575,20 @@ private fun SettingsSection(
 
 @Composable
 private fun SettingsIconBadge(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer),
-        contentAlignment = Alignment.Center
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(38.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(19.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -1053,6 +1597,7 @@ private fun SettingsNavigationRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    trailingBadge: String? = null,
     trailingIcon: ImageVector = Icons.Rounded.ChevronRight,
     onClick: () -> Unit
 ) {
@@ -1072,6 +1617,7 @@ private fun SettingsNavigationRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1083,11 +1629,26 @@ private fun SettingsNavigationRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        if (!trailingBadge.isNullOrBlank()) {
+            Surface(
+                shape = ModernPillShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = trailingBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+        }
         Icon(
             imageVector = trailingIcon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
     }
 }
@@ -1113,7 +1674,11 @@ private fun SettingsToggleRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -1127,102 +1692,25 @@ private fun SettingsToggleRow(
     }
 }
 
-@Composable
-private fun InlineSegmentedSelector(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit
-) {
-    val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
-    val isDark = LocalIsDarkTheme.current
-    val thumbColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(ModernPillShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(3.dp)
-    ) {
-        val count = options.size.coerceAtLeast(1)
-        val segmentWidth = maxWidth / count
-        val thumbOffset by animateDpAsState(
-            targetValue = segmentWidth * safeIndex,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            label = "settings_theme_thumb"
-        )
-
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .clip(ModernPillShape)
-                .background(thumbColor)
-                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, ModernPillShape)
-        )
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            options.forEachIndexed { idx, label ->
-                val selected = idx == safeIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    label = "settings_theme_text"
-                )
-                val interaction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(ModernPillShape)
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = { onSelect(idx) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = textColor,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * Miniature monochrome badge echoing the Concept 5 Typeset Manuscript & Bookmark launcher icon.
  */
 @Composable
 private fun FolioPressMonochromeMark(modifier: Modifier = Modifier) {
+    val isDark = LocalIsDarkTheme.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(13.dp),
         color = Color(0xFF141418),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = if (isDark) Color(0xFF343440) else Color(0xFF282832)
+        )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Crisp white manuscript sheet
             val pageLeft = w * 0.24f
             val pageTop = h * 0.18f
             val pageW = w * 0.52f
@@ -1234,7 +1722,6 @@ private fun FolioPressMonochromeMark(modifier: Modifier = Modifier) {
                 cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
             )
 
-            // Dark-graphite notched bookmark ribbon at top-right
             val ribLeft = pageLeft + pageW * 0.68f
             val ribRight = pageLeft + pageW * 0.87f
             val ribTop = pageTop - h * 0.02f
@@ -1250,7 +1737,6 @@ private fun FolioPressMonochromeMark(modifier: Modifier = Modifier) {
             }
             drawPath(path = ribPath, color = Color(0xFF202026))
 
-            // Bold heading pill + 3 typesetting lines
             val lineLeft = pageLeft + pageW * 0.16f
             drawRoundRect(
                 color = Color(0xFF16161B),
@@ -1270,7 +1756,23 @@ private fun FolioPressMonochromeMark(modifier: Modifier = Modifier) {
     }
 }
 
-private fun formatByteCount(bytes: Long): String {
+internal fun formatAuthorPublisherSummary(author: String, publisher: String): String {
+    val parts = listOf(author.trim(), publisher.trim()).filter { it.isNotEmpty() }
+    return if (parts.isEmpty()) "Not set" else parts.joinToString(" · ")
+}
+
+internal fun formatManuscriptCountLabel(count: Int): String =
+    if (count == 1) "1 manuscript" else "$count manuscripts"
+
+internal fun calculateLibraryStorageShare(manuscriptBytes: Long, cacheBytes: Long): Float {
+    val safeLib = manuscriptBytes.coerceAtLeast(0L)
+    val safeCache = cacheBytes.coerceAtLeast(0L)
+    val total = safeLib + safeCache
+    if (total <= 0L) return 0f
+    return (safeLib.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+}
+
+internal fun formatByteCount(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
     if (bytes < 1024L) return "$bytes B"
     val kb = bytes / 1024.0

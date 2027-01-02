@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "2.1.7",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned the Settings screen with a FolioPress identity hero card, live update status pill, studio telemetry strip, and quick Check Updates and What's New actions",
+                    "Replaced the plain theme tabs with visual System, Light, and Dark miniature window preview cards",
+                    "Upgraded Kindle reading paper selection to tactile Paperwhite, Sepia, and Night specimen cards",
+                    "Added a segmented local storage bar visualizing library versus temporary cache usage, circular hairline icon badges, and preset/version value pills",
+                    "Upgraded Author and Publisher defaults and Reset Preferences confirmations from alert dialogs to full-height modal bottom sheets with live imprint preview and focus-aware inputs"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "2.1.1",
                 date = "2027-01-02",
                 highlights = listOf(
