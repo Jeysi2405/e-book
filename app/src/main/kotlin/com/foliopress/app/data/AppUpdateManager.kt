@@ -135,6 +135,17 @@ class AppUpdateManager(private val context: Context) {
 
         val IN_APP_CHANGELOG: List<ReleaseLogEntry> = listOf(
             ReleaseLogEntry(
+                version = "2.1.1",
+                date = "2027-01-02",
+                highlights = listOf(
+                    "Redesigned the Export screen with an elevated print proof desk, page kind badges, subtle reading progress bar, and unified navigator dock",
+                    "Upgraded the Kindle preview with a cleaner reader chrome bar, chapter masthead, hairline scene breaks, and tap-to-jump chapter sheet",
+                    "Replaced the print section dropdown with a full-height Jump to Section bottom sheet",
+                    "Added a Publish Edition hub with miniature book cover, readiness pill, inline EPUB, PDF, and DOCX quick format selector, and a dedicated Latest Export card with labeled Save, Share, and Open actions",
+                    "Polished the fullscreen print page inspector with edge-to-edge safe insets, circular controls, and bottom progress dock"
+                )
+            ),
+            ReleaseLogEntry(
                 version = "2.0.4",
                 date = "2027-01-02",
                 highlights = listOf(
